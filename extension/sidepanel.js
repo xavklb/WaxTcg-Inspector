@@ -304,11 +304,11 @@ const LIKED_OPTIONS = [
 ];
 
 /** Cases à cocher « Me proposer aussi : … », enregistrées dans les réglages. */
-function likedOptions(options, ariaLabel) {
+function likedOptions(options, ariaLabel, title = 'Me proposer aussi :') {
   return h(
     'div',
     { class: 'options', role: 'group', 'aria-label': ariaLabel },
-    h('span', { class: 'muted' }, 'Me proposer aussi :'),
+    h('span', { class: 'muted' }, title),
     options.map((o) => {
       const id = `opt-${o.key}`;
       return h(
@@ -821,7 +821,21 @@ const TRADE_OPTIONS = [
   },
 ];
 
-const tradeOptions = () => likedOptions(TRADE_OPTIONS, 'Cartes à me proposer dans les échanges');
+const TRADE_SOURCES = [
+  { key: 'tradeFromChat', short: 'le chat du label', hint: 'Les joueurs qui ont écrit récemment dans le chat de ton label.' },
+  { key: 'tradeFromWall', short: 'le mur WAX FM', hint: 'Les joueurs qui ont publié une annonce « Cherche » ou « Échange » sur le mur WAX FM.' },
+  {
+    key: 'tradeFromOwners',
+    short: 'les possesseurs de mes souhaits',
+    hint: 'Les joueurs qui ont une carte de ta liste de souhaits (1 requête par carte souhaitée, 50 au plus).',
+  },
+];
+const SOURCE_LABELS = { chat: 'chat du label', wall: 'WAX FM', owners: 'a tes souhaits' };
+
+const tradeOptions = () => [
+  likedOptions(TRADE_SOURCES, 'Où chercher des joueurs', 'Chercher dans :'),
+  likedOptions(TRADE_OPTIONS, 'Cartes à me proposer dans les échanges'),
+];
 
 function tradeLine(c, liked = false) {
   return h(
@@ -860,7 +874,7 @@ function tradeCard(t, rank) {
       'header',
       { class: 'card-head' },
       h('span', { class: `rank num${rank <= 3 ? ' top' : ''}` }, rank),
-      h('div', { class: 'titles' }, h('strong', null, t.who), h('span', { class: 'artist' }, t.lastAt ? `a écrit ${ago(t.lastAt)}` : '')),
+      h('div', { class: 'titles' }, h('strong', null, t.who), h('span', { class: 'artist' }, t.lastAt ? `actif ${ago(t.lastAt)}` : '')),
       h(
         'button',
         { class: 'btn primary small', title: 'Ouvre « Nouvel échange » déjà rempli sur WAX. Tu l’envoies toi-même.', onclick: () => openTrade(t) },
@@ -869,6 +883,7 @@ function tradeCard(t, rank) {
     ),
     h('div', { class: 'meta' }, [
       balance,
+      ...(t.sources ?? []).map((src) => badge(SOURCE_LABELS[src] ?? src)),
       badge(`il cherche ${t.theyWant} de tes cartes`),
       badge(`il a ${t.theyHave} de tes souhaits`),
     ]),
@@ -885,13 +900,24 @@ function tradeCard(t, rank) {
 function renderTrades(res) {
   const s = state.settings;
   const rerun =
-    res.options && TRADE_OPTIONS.some((o) => res.options[o.key] !== undefined && res.options[o.key] !== s[o.key]);
+    res.options && [...TRADE_SOURCES, ...TRADE_OPTIONS].some((o) => res.options[o.key] !== undefined && res.options[o.key] !== s[o.key]);
+  const by = res.bySource ?? {};
+  const found = [
+    by.chat ? `${by.chat} du chat` : null,
+    by.wall ? `${by.wall} du mur WAX FM` : null,
+    by.owners ? `${by.owners} qui ${plural(by.owners, 'a', 'ont')} tes souhaits` : null,
+  ].filter(Boolean);
   return [
     h('p', { class: 'summary num' }, [
-      `${res.partners} joueur${plural(res.partners, '', 's')} du chat`,
+      `${res.partners} profil${plural(res.partners, '', 's')} lu${plural(res.partners, '', 's')}${res.found > res.partners ? ` sur ${res.found} joueurs trouvés` : ''}`,
       `${res.giveable} carte${plural(res.giveable, '', 's')} échangeable${plural(res.giveable, '', 's')}`,
       `${res.wishes} souhait${plural(res.wishes, '', 's')}`,
     ].map((t) => h('span', null, t))),
+    found.length ? h('p', { class: 'note' }, `Joueurs trouvés : ${found.join(', ')} (un joueur peut venir de plusieurs sources).`) : null,
+    res.found > res.partners
+      ? h('p', { class: 'note' }, `Les ${res.partners} plus prometteurs ont été lus (ceux qui ont le plus de tes souhaits d’abord). Augmente « Échanges : profils lus » dans les réglages pour en lire plus.`)
+      : null,
+    res.noLabel ? h('p', { class: 'note' }, 'Tu n’as pas encore de label : pas de chat à lire.') : null,
     rerun ? h('p', { class: 'lead' }, 'Relance l’analyse pour appliquer tes nouveaux choix.') : null,
     h('h2', { class: 'section' }, `Échanges possibles (${res.trades.length})`),
     res.trades.length
@@ -905,7 +931,7 @@ function renderTrades(res) {
           { class: 'empty' },
           !res.wishes
             ? 'Ta liste de souhaits est vide : ajoute des cartes (« Me prévenir si en vente » sur leur fiche) pour trouver des échanges.'
-            : 'Personne dans le chat ne cherche tes cartes tout en ayant une carte de ta liste de souhaits.',
+            : 'Aucun joueur trouvé ne cherche tes cartes tout en ayant une carte de ta liste de souhaits.',
         ),
     res.trades.map((t, i) => tradeCard(t, i + 1)),
     res.oneWay.theyWant || res.oneWay.theyHave || res.notFound
@@ -948,7 +974,7 @@ const VIEWS = {
   trades: {
     label: 'Échanges',
     intro:
-      'Les joueurs qui écrivent dans le chat de ton label, qui cherchent tes cartes et ont des cartes de ta liste de souhaits. Pour chacun, l’échange équilibré où tu reçois le plus (5 cartes au plus de chaque côté).',
+      'Les joueurs du chat de ton label, du mur WAX FM ou qui possèdent tes souhaits, qui cherchent tes cartes et ont des cartes de ta liste de souhaits. Pour chacun, l’échange équilibré où tu reçois le plus (5 cartes au plus de chaque côté).',
     controls: tradeOptions,
     run: runTrades,
     render: renderTrades,
@@ -976,7 +1002,7 @@ const FIELDS = [
   { key: 'delayMs', label: 'Pause entre deux requêtes (ms)', hint: `${MIN_DELAY_MS} ms au moins`, step: 100 },
   { key: 'hypeRatio', label: 'Seuil « hype » (× cote de base de la rareté)', step: 0.5 },
   { key: 'auctionHorizonMin', label: 'Enchères qui finissent dans (minutes)', step: 5 },
-  { key: 'maxTradeProfiles', label: 'Échanges : joueurs du chat lus', hint: '1 requête par joueur, 60 au plus', step: 1 },
+  { key: 'maxTradeProfiles', label: 'Échanges : profils lus', hint: '1 requête par joueur, 100 au plus', step: 1 },
 ];
 
 function settingsView() {

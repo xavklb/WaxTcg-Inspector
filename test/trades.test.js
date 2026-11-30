@@ -2,7 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runTrades } from '../extension/lib/runs.js';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../extension/lib/constants.js';
-import { TRADE_LINK_RE, bestDeal, chatPartners, giveableCards, matchPlayer, rankTrades, tradeLink } from '../extension/lib/trades.js';
+import {
+  TRADE_LINK_RE,
+  bestDeal,
+  cardOwners,
+  chatPartners,
+  giveableCards,
+  matchPlayer,
+  rankTrades,
+  tradeCandidates,
+  tradeLink,
+} from '../extension/lib/trades.js';
 import { respond, NOW } from '../dev/fixtures.js';
 
 const track = (id, o = {}) => ({ id: String(id), title: `Titre ${id}`, artist: 'Artiste', artistId: 'a1', rarity: 'hit', ...o });
@@ -111,7 +121,8 @@ test('réglages : cartes likées exclues des échanges par défaut', () => {
   const s = normalizeSettings({ tradeLikedArtists: true, tradeLikedSongs: 'oui', maxTradeProfiles: 500 });
   assert.equal(s.tradeLikedArtists, true);
   assert.equal(s.tradeLikedSongs, false);
-  assert.equal(s.maxTradeProfiles, 60);
+  assert.equal(s.maxTradeProfiles, 100);
+  assert.equal(DEFAULT_SETTINGS.tradeFromChat && DEFAULT_SETTINGS.tradeFromWall && DEFAULT_SETTINGS.tradeFromOwners, true);
 });
 
 function fakeApi() {
@@ -128,9 +139,10 @@ function fakeApi() {
 }
 const opts = { now: () => NOW };
 
-test('runTrades : lit le chat du label et propose les échanges dans les deux sens', async () => {
+test('runTrades : chat du label seul, échanges dans les deux sens', async () => {
   const api = fakeApi();
-  const res = await runTrades(api, { ...DEFAULT_SETTINGS, tradeLastCopies: false }, opts);
+  const chatOnly = { tradeFromWall: false, tradeFromOwners: false };
+  const res = await runTrades(api, { ...DEFAULT_SETTINGS, ...chatOnly, tradeLastCopies: false }, opts);
   assert.equal(res.label, 'bleu');
   assert.equal(res.partners, 5, 'tous les auteurs du chat sauf moi');
   assert.equal(res.notFound, 1);
@@ -169,4 +181,75 @@ test('runTrades : limite le nombre de profils lus', async () => {
   const res = await runTrades(api, { ...DEFAULT_SETTINGS, maxTradeProfiles: 2 }, opts);
   assert.equal(res.partners, 2);
   assert.equal(api.calls.filter((p) => p.startsWith('/api/players/')).length, 2);
+});
+
+test('possesseurs d’une carte : sans moi, sans les exemplaires en vente', () => {
+  const info = { all: [
+    { serial: 1, owner: 'A', price: null },
+    { serial: 2, owner: 'A', price: null },
+    { serial: 3, owner: 'B', price: 900 },
+    { serial: 4, owner: 'Moi', price: null, mine: true },
+    { serial: 5, owner: null, price: null },
+  ] };
+  assert.deepEqual(cardOwners(info), ['A']);
+  assert.deepEqual(cardOwners(null), []);
+});
+
+test('joueurs de plusieurs sources : réunis par pseudo, ceux qui ont mes souhaits d’abord', () => {
+  const out = tradeCandidates({
+    chat: [{ who: 'lina', lastAt: 50, lastText: 'salut' }, { who: 'Chatty', lastAt: 90, lastText: 'yo' }],
+    wallPosts: [
+      { kind: 'want', track: { id: '1' }, who: 'Lina', at: 60, note: 'je cherche' },
+      { kind: 'give', track: { id: '9' }, who: 'Wally', at: 70, note: '' },
+      { kind: 'want', track: { id: '1' }, who: 'Moi', at: 80, mine: true },
+    ],
+    owners: new Map([['9', ['Zoe', 'Lina']], ['8', ['Zoe']]]),
+    giveable: new Set(['1']),
+    wishes: new Set(['8', '9']),
+    me: 'Moi',
+  });
+  assert.deepEqual(out.map((c) => c.who), ['lina', 'Zoe', 'Wally', 'Chatty']);
+  const lina = out[0];
+  assert.deepEqual(lina.sources.sort(), ['chat', 'owners', 'wall']);
+  assert.equal(lina.wallWants, 1);
+  assert.equal(lina.ownsWishes, 1);
+  assert.equal(lina.lastText, 'WAX FM : je cherche', 'le plus récent');
+  assert.equal(out[1].ownsWishes, 2);
+  assert.ok(!out.some((c) => c.who === 'Moi'));
+});
+
+test('runTrades : le mur WAX FM et les possesseurs de mes souhaits trouvent d’autres joueurs', async () => {
+  const api = fakeApi();
+  const res = await runTrades(api, DEFAULT_SETTINGS, opts);
+  assert.deepEqual(res.bySource, { chat: 5, wall: 6, owners: 6 });
+  assert.equal(res.found, 10);
+  const who = res.trades.map((t) => t.who);
+  assert.ok(who.includes('Zoe'), 'Zoe n’écrit pas dans le chat mais a une carte de ma liste');
+  assert.ok(who.includes('MawKuro'), 'MawKuro cherche une de mes cartes sur le mur WAX FM');
+  assert.deepEqual(res.trades.find((t) => t.who === 'Zoe').sources, ['owners']);
+  assert.equal(res.trades.find((t) => t.who === 'Zoe').deal.fair, true);
+  assert.deepEqual(api.calls.filter((p) => p.startsWith('/api/cards/')).sort(), ['/api/cards/7300', '/api/cards/7301', '/api/cards/7302', '/api/cards/7303']);
+  assert.ok(!api.calls.includes('/api/players/Moi'));
+});
+
+test('runTrades : une seule source à la fois', async () => {
+  const wall = await runTrades(fakeApi(), { ...DEFAULT_SETTINGS, tradeFromChat: false, tradeFromOwners: false }, opts);
+  assert.deepEqual(wall.bySource, { chat: 0, wall: 6, owners: 0 });
+  assert.ok(wall.trades.some((t) => t.who === 'MawKuro'));
+  const owners = fakeApi();
+  const own = await runTrades(owners, { ...DEFAULT_SETTINGS, tradeFromChat: false, tradeFromWall: false }, opts);
+  assert.ok(!owners.calls.includes('/api/labels/chat?after=0') && !owners.calls.includes('/api/wall'));
+  assert.ok(own.trades.some((t) => t.who === 'Zoe'));
+  await assert.rejects(
+    runTrades(fakeApi(), { ...DEFAULT_SETTINGS, tradeFromChat: false, tradeFromWall: false, tradeFromOwners: false }, opts),
+    /au moins une source/,
+  );
+});
+
+test('runTrades : les profils les plus prometteurs d’abord quand on en lit peu', async () => {
+  const api = fakeApi();
+  await runTrades(api, { ...DEFAULT_SETTINGS, maxTradeProfiles: 3 }, opts);
+  const read = api.calls.filter((p) => p.startsWith('/api/players/')).map((p) => decodeURIComponent(p.split('/').pop()));
+  assert.equal(read.length, 3);
+  assert.equal(read[0], 'Lina_92', 'deux de mes souhaits, et elle cherche mes cartes');
 });
