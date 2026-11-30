@@ -423,7 +423,7 @@ const PLAYERS = {
   Lina_92: player('Lina_92', [7003, 7004, 7005], [7300, 7301]),
   Kenzo: player('Kenzo', [7004], [7302]),
   Prod: player('Prod', [7000], []),
-  Nadia: player('Nadia', [], [7303]),
+  Nadia: player('Nadia', [7002, 7005], [7303]),
 };
 const ARTIST_LIKES = { ids: [artistIdOf('Saphir')] };
 

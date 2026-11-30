@@ -27,28 +27,44 @@ export function chatPartners(messages) {
 }
 
 /**
- * Mes cartes que je peux donner : un exemplaire libre en trop (je garde toujours au moins un exemplaire).
- * Un exemplaire en coup de cœur ❤ n'est jamais donné (le site le refuse).
+ * Mes cartes que je peux donner. Un exemplaire en coup de cœur ❤ n'est jamais donné (le site le refuse).
+ * - lastCopies = false : seulement un exemplaire en trop, je garde toujours au moins un exemplaire ;
+ *   lastCopies = true : aussi mes cartes en un seul exemplaire (`last` : la donner la retire de mon classeur) ;
  * - likedSongs = false : aucun titre qui a un coup de cœur n'est proposé ;
  * - likedArtists = false : aucun titre de mes artistes likés ♥ ou protégés 🛡 n'est proposé.
  * stats : /api/stats (copies, lockedSerials, values), déjà sans les numéros en vente (withoutListed).
- * Renvoie une Map id → { track, value, spare, likedSong, likedArtist }.
+ * Renvoie une Map id → { track, value, spare, last, likedSong, likedArtist }.
  */
-export function giveableCards({ tracks = [], stats = {}, likedArtistIds = [], protectedArtistIds = [], likedArtists = false, likedSongs = false }) {
+export function giveableCards({
+  tracks = [],
+  stats = {},
+  likedArtistIds = [],
+  protectedArtistIds = [],
+  likedArtists = false,
+  likedSongs = false,
+  lastCopies = false,
+}) {
   const liked = new Set([...(likedArtistIds ?? []), ...(protectedArtistIds ?? [])].map(String));
   const out = new Map();
   for (const track of tracks ?? []) {
     if (!track?.id) continue;
     const copies = stats?.copies?.[track.id] ?? [];
-    if (copies.length < 2) continue;
+    if (!copies.length) continue;
     const locked = new Set(stats?.lockedSerials?.[track.id] ?? []);
     const free = copies.filter(([serial]) => !locked.has(serial)).length;
-    const spare = Math.min(free, copies.length - 1);
+    const spare = lastCopies ? free : Math.min(free, copies.length - 1);
     if (spare <= 0) continue;
     const likedSong = locked.size > 0;
     const likedArtist = liked.has(String(track.artistId));
     if ((likedSong && !likedSongs) || (likedArtist && !likedArtists)) continue;
-    out.set(String(track.id), { track, value: stats?.values?.[track.id] ?? RARITY[track.rarity]?.base ?? 0, spare, likedSong, likedArtist });
+    out.set(String(track.id), {
+      track,
+      value: stats?.values?.[track.id] ?? RARITY[track.rarity]?.base ?? 0,
+      spare,
+      last: copies.length === 1,
+      likedSong,
+      likedArtist,
+    });
   }
   return out;
 }
@@ -81,6 +97,7 @@ function subsets(items, max) {
 }
 
 const sum = (cards) => cards.reduce((s, c) => s + (c.value ?? 0), 0);
+const lastOf = (g) => g.cards.filter((c) => c.last).length;
 
 /**
  * L'échange le plus intéressant entre mes cartes à donner et ses cartes que je veux (5 au plus de chaque côté).
@@ -93,7 +110,7 @@ export function bestDeal(give, want, { maxPerSide = TRADE_MAX_PER_SIDE, fairRati
   const w = [...want].sort((a, b) => b.value - a.value).slice(0, MAX_WANT_CHOICES);
   const gives = subsets(g, maxPerSide)
     .map((cards) => ({ cards, total: sum(cards) }))
-    .sort((a, b) => a.total - b.total || a.cards.length - b.cards.length);
+    .sort((a, b) => a.total - b.total || lastOf(a) - lastOf(b) || a.cards.length - b.cards.length);
 
   // Pour une valeur visée, la combinaison de mes cartes dont le total en est le plus proche.
   const closest = (target) => {
@@ -105,7 +122,9 @@ export function bestDeal(give, want, { maxPerSide = TRADE_MAX_PER_SIDE, fairRati
       else hi = mid;
     }
     const around = [gives[lo - 1], gives[lo]].filter(Boolean);
-    return around.sort((a, b) => Math.abs(a.total - target) - Math.abs(b.total - target) || a.cards.length - b.cards.length)[0];
+    return around.sort(
+      (a, b) => Math.abs(a.total - target) - Math.abs(b.total - target) || lastOf(a) - lastOf(b) || a.cards.length - b.cards.length,
+    )[0];
   };
 
   let best = null;
@@ -123,6 +142,7 @@ export function bestDeal(give, want, { maxPerSide = TRADE_MAX_PER_SIDE, fairRati
       wantValue,
       fair,
       gap: wantValue - giveValue, // > 0 : je reçois plus que je ne donne
+      lastCount: pick.cards.filter((c) => c.last).length, // cartes que je n'aurai plus
       balance: Math.abs(Math.log(Math.max(1, giveValue) / Math.max(1, wantValue))),
     };
     if (!best || better(deal, best)) best = deal;
@@ -134,6 +154,7 @@ function better(a, b) {
   if (a.fair !== b.fair) return a.fair;
   if (a.fair) {
     if (a.wantValue !== b.wantValue) return a.wantValue > b.wantValue;
+    if (a.lastCount !== b.lastCount) return a.lastCount < b.lastCount;
     if (a.balance !== b.balance) return a.balance < b.balance;
   } else {
     if (a.balance !== b.balance) return a.balance < b.balance;

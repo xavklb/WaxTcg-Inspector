@@ -36,6 +36,17 @@ test('cartes à donner : un exemplaire en trop, jamais un coup de cœur', () => 
   assert.deepEqual([...giveableCards({ ...base, likedArtists: true }).keys()], ['1', '4', '5']);
 });
 
+test('cartes à donner : mes cartes en un seul exemplaire, si je le choisis', () => {
+  const tracks = [track(1), track(2), track(3)];
+  const stats = { copies: { 1: [[10, null], [20, null]], 2: [[5, null]], 3: [[7, null]] }, lockedSerials: { 3: [7] }, values: { 1: 100, 2: 200, 3: 300 } };
+  assert.deepEqual([...giveableCards({ tracks, stats }).keys()], ['1']);
+  const all = giveableCards({ tracks, stats, lastCopies: true });
+  assert.deepEqual([...all.keys()], ['1', '2'], 'un seul exemplaire en coup de cœur n’est jamais donné');
+  assert.equal(all.get('1').last, false);
+  assert.equal(all.get('1').spare, 2);
+  assert.equal(all.get('2').last, true);
+});
+
 test('correspondance : ses souhaits que je peux donner, mes souhaits qu’il a de libres', () => {
   const giveable = new Map([['1', card(1, 100)], ['2', card(2, 200)]]);
   const player = { username: 'Lina', wishes: ['2', '9'], cards: { 7: 1, 8: 0 }, tracks: [track(7)] };
@@ -52,6 +63,14 @@ test('meilleur échange : équilibré, où je reçois le plus', () => {
   assert.deepEqual(d.want.map((c) => c.track.id).sort(), ['7', '8']);
   assert.equal(d.wantValue, 1230);
   assert.ok(d.giveValue >= 1230 / 1.25 && d.giveValue <= 1230 * 1.25);
+});
+
+test('meilleur échange : à valeur égale, un doublon plutôt qu’un dernier exemplaire', () => {
+  const last = { ...card(1, 500), last: true };
+  const dup = { ...card(2, 500), last: false };
+  const d = bestDeal([last, dup], [card(7, 500)]);
+  assert.deepEqual(d.give.map((c) => c.track.id), ['2']);
+  assert.equal(d.lastCount, 0);
 });
 
 test('meilleur échange : 5 cartes au plus de chaque côté', () => {
@@ -87,6 +106,8 @@ test('lien d’échange du site', () => {
 test('réglages : cartes likées exclues des échanges par défaut', () => {
   assert.equal(DEFAULT_SETTINGS.tradeLikedArtists, false);
   assert.equal(DEFAULT_SETTINGS.tradeLikedSongs, false);
+  assert.equal(DEFAULT_SETTINGS.tradeLastCopies, true);
+  assert.equal(normalizeSettings({ tradeLastCopies: false }).tradeLastCopies, false);
   const s = normalizeSettings({ tradeLikedArtists: true, tradeLikedSongs: 'oui', maxTradeProfiles: 500 });
   assert.equal(s.tradeLikedArtists, true);
   assert.equal(s.tradeLikedSongs, false);
@@ -109,7 +130,7 @@ const opts = { now: () => NOW };
 
 test('runTrades : lit le chat du label et propose les échanges dans les deux sens', async () => {
   const api = fakeApi();
-  const res = await runTrades(api, DEFAULT_SETTINGS, opts);
+  const res = await runTrades(api, { ...DEFAULT_SETTINGS, tradeLastCopies: false }, opts);
   assert.equal(res.label, 'bleu');
   assert.equal(res.partners, 5, 'tous les auteurs du chat sauf moi');
   assert.equal(res.notFound, 1);
@@ -128,8 +149,19 @@ test('runTrades : avec mes cartes likées, l’échange équilibré avec Lina_92
   assert.equal(lina.deal.fair, true);
   assert.deepEqual(lina.deal.give.map((c) => c.track.id).sort(), ['7003', '7004']);
   assert.deepEqual(lina.deal.want.map((c) => c.track.id).sort(), ['7300', '7301']);
-  assert.equal(res.trades[0].who, 'Lina_92', 'l’échange équilibré d’abord');
   assert.equal(res.oneWay.theyWant, 1, 'Prod cherche Gravité (artiste protégé) mais n’a rien de ma liste');
+});
+
+test('runTrades : par défaut, aussi mes cartes en un seul exemplaire', async () => {
+  const res = await runTrades(fakeApi(), DEFAULT_SETTINGS, opts);
+  const nadia = res.trades.find((t) => t.who === 'Nadia');
+  assert.ok(nadia, 'Nadia cherche deux cartes que je n’ai qu’en un exemplaire');
+  assert.equal(nadia.deal.fair, true);
+  assert.deepEqual(nadia.deal.give.map((c) => [c.track.id, c.last]).sort(), [['7002', true], ['7005', true]]);
+  assert.deepEqual(nadia.deal.want.map((c) => c.track.id), ['7303']);
+  assert.equal(res.trades[0].who, 'Nadia', 'équilibré, et c’est là que je reçois le plus');
+  const off = await runTrades(fakeApi(), { ...DEFAULT_SETTINGS, tradeLastCopies: false }, opts);
+  assert.ok(!off.trades.some((t) => t.who === 'Nadia'));
 });
 
 test('runTrades : limite le nombre de profils lus', async () => {

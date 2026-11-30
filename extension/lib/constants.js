@@ -78,6 +78,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   sellProtectedArtists: true, // proposer à la vente les titres de mes artistes protégés 🛡
   tradeLikedArtists: false, // échanges : proposer les titres de mes artistes likés ♥ et protégés 🛡
   tradeLikedSongs: false, // échanges : proposer les titres où j'ai un coup de cœur ❤ (jamais le numéro en cœur)
+  tradeLastCopies: true, // échanges : proposer aussi mes cartes en un seul exemplaire
   maxTradeProfiles: 30, // échanges : joueurs du chat du label dont on lit le profil (1 requête chacun)
 });
 
@@ -96,7 +97,7 @@ const LIMITS = {
   maxTradeProfiles: [1, 60],
 };
 
-const FLAGS = ['sellFavorites', 'sellProtectedArtists', 'tradeLikedArtists', 'tradeLikedSongs'];
+const FLAGS = ['sellFavorites', 'sellProtectedArtists', 'tradeLikedArtists', 'tradeLikedSongs', 'tradeLastCopies'];
 
 /** Fusionne des réglages saisis avec les valeurs par défaut, en bornant chaque valeur. */
 export function normalizeSettings(raw = {}) {
