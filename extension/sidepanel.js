@@ -990,7 +990,7 @@ function tradeCard(t, rank) {
   const d = t.deal;
   const balance = d.fair
     ? badge('Équilibré', 'good')
-    : badge(d.gap > 0 ? `Tu reçois ${notes(d.gap)} de plus` : `Tu donnes ${notes(-d.gap)} de plus`, 'warn');
+    : badge(d.gap > 0 ? `Tu reçois ${notes(d.gap)} de plus` : `Tu donnes ${notes(-d.gap)} de plus`, 'warn'); // reste sous la limite du site (1,5)
   const opened = state.tradeOpen?.who === t.who;
   return h(
     'article',
@@ -1105,6 +1105,13 @@ function renderTrades(res) {
           'p',
           { class: 'note' },
           `${res.inProgress} joueur${plural(res.inProgress, '', 's')} avec un échange déjà en cours sur WAX : pas ${plural(res.inProgress, 'reproposé', 'reproposés')}, d’autres joueurs sont lus à la place. Les cartes que tu as déjà promises ne sont pas redonnées.`,
+        )
+      : null,
+    res.unbalanced
+      ? h(
+          'p',
+          { class: 'note' },
+          `${res.unbalanced} autre${plural(res.unbalanced, '', 's')} joueur${plural(res.unbalanced, '', 's')} ${plural(res.unbalanced, 'a', 'ont')} des cartes à échanger avec toi, mais un côté vaudrait plus de 1,5 fois l’autre : le site refuserait l’échange.`,
         )
       : null,
     tradeGroups(res.trades),
