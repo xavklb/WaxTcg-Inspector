@@ -298,3 +298,47 @@ export function tradeLink(username, giveIds, wantIds) {
 }
 
 export const TRADE_LINK_RE = /^#echange\/[^/]+\/(?:\d+(?:,\d+)*|-)\/(?:\d+(?:,\d+)*|-)$/;
+
+/**
+ * Possesseurs à garder : une carte de ma liste possédée par plus de `maxPerCard` joueurs est trop courante
+ * (elle noierait les autres) et n'est pas utilisée pour trouver des joueurs.
+ * owners : Map id → pseudos. Renvoie { owners, common : ids des cartes écartées }.
+ */
+export function limitOwners(owners, maxPerCard) {
+  const kept = new Map();
+  const common = [];
+  for (const [id, names] of owners ?? []) {
+    if ((names?.length ?? 0) > maxPerCard) common.push(id);
+    else kept.set(id, names);
+  }
+  return { owners: kept, common };
+}
+
+/**
+ * Un joueur trouvé seulement parmi les possesseurs doit avoir au moins `minWishes` cartes de ma liste.
+ * Les joueurs du chat et du mur WAX FM sont toujours gardés.
+ */
+export function enoughWishes(candidate, minWishes) {
+  return candidate.sources.some((s) => s !== 'owners') || candidate.ownsWishes >= minWishes;
+}
+
+/**
+ * Mémoire des profils déjà lus sans échange possible : { sig, players: { pseudo en minuscules: date } }.
+ * `sig` résume ce qui change les échanges possibles (ma liste de souhaits, mes choix) : s'il change, tout est relu.
+ */
+export function tradeMemorySig(wishIds, settings) {
+  const flags = ['tradeLikedArtists', 'tradeLikedSongs', 'tradeLastCopies'].map((k) => (settings?.[k] ? 1 : 0)).join('');
+  return `${flags}:${[...(wishIds ?? [])].map(String).sort().join(',')}`;
+}
+
+/** Mémoire valide pour cette analyse : vidée si `sig` a changé, sans les joueurs dont le délai est passé. */
+export function loadTradeMemory(raw, sig, now, ttlMs) {
+  const players = {};
+  if (raw?.sig === sig) {
+    for (const [who, at] of Object.entries(raw.players ?? {})) if (Number.isFinite(at) && now - at < ttlMs) players[who] = at;
+  }
+  return { sig, players };
+}
+
+/** Joueur lu récemment sans échange possible : il attend la fin du délai avant d'être relu. */
+export const readRecently = (memory, who) => Object.hasOwn(memory?.players ?? {}, String(who).toLowerCase());

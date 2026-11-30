@@ -83,6 +83,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   tradeFromWall: true, // échanges : auteurs d'annonces du mur WAX FM
   tradeFromOwners: true, // échanges : possesseurs des cartes de ma liste de souhaits
   maxTradeProfiles: 40, // échanges : profils de joueurs lus (1 requête chacun)
+  tradeOwnersMinWishes: 2, // échanges : un possesseur doit avoir au moins ce nombre de cartes de ma liste
+  tradeOwnersMaxPerCard: 500, // échanges : carte ignorée pour chercher des possesseurs au-delà de ce nombre
+  tradeRecheckHours: 24, // échanges : un profil lu sans échange possible est relu après ce délai
 });
 
 const LIMITS = {
@@ -98,6 +101,9 @@ const LIMITS = {
   minHypeValue: [0, 1_000_000],
   auctionHorizonMin: [5, 24 * 60],
   maxTradeProfiles: [1, 100],
+  tradeOwnersMinWishes: [1, 10],
+  tradeOwnersMaxPerCard: [10, 100_000],
+  tradeRecheckHours: [1, 720],
 };
 
 const FLAGS = [
