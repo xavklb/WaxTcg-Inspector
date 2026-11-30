@@ -42,6 +42,8 @@ import {
   rankTrades,
   tradeCandidates,
   tradeLink,
+  tradesInProgress,
+  withoutReserved,
 } from './trades.js';
 
 const DETAIL_TTL = 5 * 60_000;
@@ -403,13 +405,16 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
   } catch (e) {
     if (e?.code === 'ABORTED') throw e;
   }
+  // Échanges déjà en cours : ces joueurs ne sont pas reproposés, et mes cartes promises ne sont pas redonnées.
+  progress('Lecture de tes échanges en cours…');
+  const inProgress = tradesInProgress((await api.get('/api/trades', { ttlMs: 30_000 }))?.trades);
 
   // Un numéro déjà en vente n'est plus dans le classeur : il ne peut pas être donné.
   const listedSerials = {};
   for (const l of market?.mine?.listings ?? []) {
     if (l.status === 'open' && l.serial != null) (listedSerials[String(l.trackId)] ??= []).push(l.serial);
   }
-  const giveable = giveableCards({
+  const giveable = withoutReserved(giveableCards({
     tracks: game?.tracks ?? [],
     stats: withoutListed(stats, listedSerials),
     likedArtistIds,
@@ -417,7 +422,7 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     likedArtists: settings.tradeLikedArtists,
     likedSongs: settings.tradeLikedSongs,
     lastCopies: settings.tradeLastCopies,
-  });
+  }), inProgress.reserved);
   const wishTracks = new Map(wishes.filter((w) => w?.track?.id).map((w) => [String(w.track.id), w.track]));
   const myWishIds = [...wishTracks.keys()];
 
@@ -451,7 +456,7 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
       }
     }
   }
-  const all = tradeCandidates({
+  const found = tradeCandidates({
     chat,
     wallPosts,
     owners,
@@ -459,6 +464,8 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     wishes: new Set(myWishIds),
     me: game?.account ?? '',
   });
+  // Les places libérées par les échanges en cours vont aux joueurs suivants.
+  const all = found.filter((c) => !inProgress.partners.has(c.who.toLowerCase()));
   const partners = all.slice(0, settings.maxTradeProfiles);
 
   const matches = [];
@@ -503,6 +510,7 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     if (!deal) continue;
     trades.push({
       who: m.player.username,
+      source: m.partner.source,
       sources: m.partner.sources,
       lastAt: m.partner.lastAt,
       lastText: m.partner.lastText,
@@ -526,6 +534,7 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     partners: partners.length,
     bySource: { chat: count('chat'), wall: count('wall'), owners: count('owners') },
     noLabel: use.chat && !label,
+    inProgress: found.length - all.length,
     notFound,
     giveable: giveable.size,
     wishes: myWishIds.length,

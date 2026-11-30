@@ -438,6 +438,14 @@ const OWNERS = {
   7303: [copyOf(41, 'Nadia')],
 };
 const ARTIST_LIKES = { ids: [artistIdOf('Saphir')] };
+// Mes échanges sur le site : un en cours avec Kenzo (il n'est pas reproposé), un refusé par Lina_92.
+const TRADES = {
+  trades: [
+    { id: 301, other: 'Kenzo', incoming: false, status: 'open', give: ['7003#2210'], want: ['7302#31'], giveNotes: 0, wantNotes: 0 },
+    { id: 298, other: 'Lina_92', incoming: false, status: 'declined', give: ['7004#6100'], want: ['7300#11'], giveNotes: 0, wantNotes: 0 },
+  ],
+  tracks: [],
+};
 
 export function respond(path) {
   const url = new URL(path, 'https://waxtcg.com');
@@ -453,6 +461,7 @@ export function respond(path) {
   if (card) return cardInfo(card[1]);
   if (p === '/api/labels/chat') return CHAT;
   if (p === '/api/wishes') return WISHES;
+  if (p === '/api/trades') return TRADES;
   if (p === '/api/artists/likes') return ARTIST_LIKES;
   const pl = p.match(/^\/api\/players\/([^/]+)$/);
   if (pl) return PLAYERS[decodeURIComponent(pl[1])] ?? null;

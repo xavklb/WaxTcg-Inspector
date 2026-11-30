@@ -831,6 +831,22 @@ const TRADE_SOURCES = [
   },
 ];
 const SOURCE_LABELS = { chat: 'chat du label', wall: 'WAX FM', owners: 'a tes souhaits' };
+const SOURCE_TITLES = { chat: 'Chat du label', wall: 'Mur WAX FM', owners: 'Possesseurs de tes souhaits' };
+
+/** Échanges groupés par source, dans l'ordre chat → mur WAX FM → possesseurs, numérotés à la suite. */
+function tradeGroups(trades) {
+  const out = [];
+  let rank = 0;
+  for (const src of ['chat', 'wall', 'owners']) {
+    const group = trades.filter((t) => (t.source ?? t.sources?.[0]) === src);
+    if (!group.length) continue;
+    out.push(h('h3', { class: 'trade-group' }, `${SOURCE_TITLES[src]} (${group.length})`));
+    for (const t of group) out.push(tradeCard(t, (rank += 1)));
+  }
+  const rest = trades.filter((t) => !['chat', 'wall', 'owners'].includes(t.source ?? t.sources?.[0]));
+  for (const t of rest) out.push(tradeCard(t, (rank += 1)));
+  return out;
+}
 
 const tradeOptions = () => [
   likedOptions(TRADE_SOURCES, 'Où chercher des joueurs', 'Chercher dans :'),
@@ -933,7 +949,14 @@ function renderTrades(res) {
             ? 'Ta liste de souhaits est vide : ajoute des cartes (« Me prévenir si en vente » sur leur fiche) pour trouver des échanges.'
             : 'Aucun joueur trouvé ne cherche tes cartes tout en ayant une carte de ta liste de souhaits.',
         ),
-    res.trades.map((t, i) => tradeCard(t, i + 1)),
+    res.inProgress
+      ? h(
+          'p',
+          { class: 'note' },
+          `${res.inProgress} joueur${plural(res.inProgress, '', 's')} avec un échange déjà en cours sur WAX : pas ${plural(res.inProgress, 'reproposé', 'reproposés')}, d’autres joueurs sont lus à la place. Les cartes que tu as déjà promises ne sont pas redonnées.`,
+        )
+      : null,
+    tradeGroups(res.trades),
     res.oneWay.theyWant || res.oneWay.theyHave || res.notFound
       ? h(
           'p',
