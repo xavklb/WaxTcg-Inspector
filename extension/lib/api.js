@@ -114,6 +114,34 @@ export class WaxApi {
     if (!res.ok) throw new WaxError('TRADE', res.error ?? 'Impossible d’ouvrir l’échange.');
   }
 
+  /**
+   * Ajoute une carte à ma liste de souhaits avec le bouton « Me prévenir si en vente » de sa fiche, sur le site (wish.js).
+   * Renvoie { ok, added | already | skipped, humanCheck, error }.
+   */
+  async wishCard(trackId) {
+    const tab = await this.findTab();
+    let res;
+    try {
+      res = await chrome.tabs.sendMessage(tab.id, { type: 'wax-inspector:wish-card', id: String(trackId) });
+    } catch {
+      res = null;
+    }
+    if (!res) throw new WaxError('NO_BRIDGE', 'Recharge l’onglet WAX (F5) pour activer l’extension, puis relance.');
+    return res;
+  }
+
+  /** Montre l'onglet WAX (les fiches s'y ouvrent) ; `close` referme la fiche ouverte. */
+  async showWaxTab({ close = false } = {}) {
+    const tab = await this.findTab();
+    await chrome.tabs.update(tab.id, { active: true });
+    if (close) await chrome.tabs.sendMessage(tab.id, { type: 'wax-inspector:close-card' }).catch(() => {});
+  }
+
+  /** Oublie une réponse gardée en cache (ex. ma liste de souhaits après l'avoir modifiée). */
+  forget(path) {
+    this.cache.delete(path);
+  }
+
   async openCard(trackId) {
     const tab = await this.findTab();
     await chrome.tabs.update(tab.id, { active: true });

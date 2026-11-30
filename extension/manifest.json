@@ -38,7 +38,8 @@
       ],
       "js": [
         "content.js",
-        "prefill.js"
+        "prefill.js",
+        "wish.js"
       ],
       "run_at": "document_idle"
     }

@@ -86,6 +86,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   tradeOwnersMinWishes: 2, // échanges : un possesseur doit avoir au moins ce nombre de cartes de ma liste
   tradeOwnersMaxPerCard: 500, // échanges : carte ignorée pour chercher des possesseurs au-delà de ce nombre
   tradeRecheckHours: 24, // échanges : un profil lu sans échange possible est relu après ce délai
+  autoWishLiked: false, // échanges : avant chaque analyse, ajouter à ma liste de souhaits les cartes de mes artistes likés
+  wishAddMax: 30, // cartes ajoutées à ma liste de souhaits par passage (une fiche ouverte par carte)
 });
 
 const LIMITS = {
@@ -104,6 +106,7 @@ const LIMITS = {
   tradeOwnersMinWishes: [1, 10],
   tradeOwnersMaxPerCard: [10, 100_000],
   tradeRecheckHours: [1, 720],
+  wishAddMax: [1, 200],
 };
 
 const FLAGS = [
@@ -115,6 +118,7 @@ const FLAGS = [
   'tradeFromChat',
   'tradeFromWall',
   'tradeFromOwners',
+  'autoWishLiked',
 ];
 
 /** Fusionne des réglages saisis avec les valeurs par défaut, en bornant chaque valeur. */

@@ -624,3 +624,19 @@ details.rejected .card {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+/* Échanges : liste de souhaits */
+.wish-sync {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.wish-sync .wish-actions {
+  margin: 6px 0;
+}
+
+.wish-sync .options {
+  margin: 4px 0 0;
+}
