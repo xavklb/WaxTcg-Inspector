@@ -12,6 +12,11 @@ import {
   rankTrades,
   tradeCandidates,
   tradeLink,
+  enoughWishes,
+  limitOwners,
+  loadTradeMemory,
+  readRecently,
+  tradeMemorySig,
   tradesInProgress,
   withoutReserved,
 } from '../extension/lib/trades.js';
@@ -280,4 +285,58 @@ test('runTrades : les profils les plus prometteurs d’abord quand on en lit peu
   const read = api.calls.filter((p) => p.startsWith('/api/players/')).map((p) => decodeURIComponent(p.split('/').pop()));
   assert.equal(read.length, 3);
   assert.equal(read[0], 'Lina_92', 'deux de mes souhaits, et elle cherche mes cartes');
+});
+
+test('possesseurs : cartes trop courantes écartées, au moins N de mes souhaits', () => {
+  const { owners, common } = limitOwners(new Map([['1', ['A', 'B', 'C']], ['2', ['A']]]), 2);
+  assert.deepEqual([...owners.keys()], ['2']);
+  assert.deepEqual(common, ['1']);
+  assert.equal(enoughWishes({ sources: ['owners'], ownsWishes: 1 }, 2), false);
+  assert.equal(enoughWishes({ sources: ['owners'], ownsWishes: 2 }, 2), true);
+  assert.equal(enoughWishes({ sources: ['chat', 'owners'], ownsWishes: 0 }, 2), true, 'le chat et le mur sont toujours gardés');
+});
+
+test('mémoire des profils lus : délai, puis relecture ; tout est relu si ma liste ou mes choix changent', () => {
+  const sig = tradeMemorySig(['2', '1'], { tradeLastCopies: true });
+  assert.equal(sig, tradeMemorySig(['1', '2'], { tradeLastCopies: true }), 'l’ordre de la liste ne compte pas');
+  const H = 3_600_000;
+  const raw = { sig, players: { lina: 0, zoe: 20 * H } };
+  const m = loadTradeMemory(raw, sig, 25 * H, 24 * H);
+  assert.equal(readRecently(m, 'Lina'), false, 'lue il y a 25 h : relue');
+  assert.equal(readRecently(m, 'ZOE'), true, 'lue il y a 5 h : pas encore');
+  assert.deepEqual(loadTradeMemory(raw, tradeMemorySig(['1', '2', '3'], { tradeLastCopies: true }), 25 * H, 24 * H).players, {});
+  assert.deepEqual(loadTradeMemory(null, sig, 0, H), { sig, players: {} });
+});
+
+test('runTrades : chaque analyse lit d’autres joueurs, puis relit les premiers après le délai', async () => {
+  let saved = null;
+  const tradeMemory = { get: async () => saved, set: async (m) => { saved = structuredClone(m); } };
+  const H = 3_600_000;
+  const reads = async (at) => {
+    const api = fakeApi();
+    const res = await runTrades(api, { ...DEFAULT_SETTINGS, maxTradeProfiles: 3, tradeRecheckHours: 24 }, { now: () => at, tradeMemory });
+    return { res, read: api.calls.filter((p) => p.startsWith('/api/players/')).map((p) => decodeURIComponent(p.split('/').pop())) };
+  };
+  const first = await reads(NOW);
+  const second = await reads(NOW + H);
+  assert.equal(first.read.length, 3);
+  const skipped = first.read.filter((w) => !first.res.trades.some((t) => t.who === w));
+  assert.ok(skipped.length > 0);
+  assert.ok(skipped.every((w) => !second.read.includes(w)), 'les profils sans échange ne sont pas relus tout de suite');
+  assert.ok(second.read.some((w) => !first.read.includes(w)), 'd’autres joueurs sont lus à leur place');
+  assert.ok(first.res.trades.every((t) => second.res.trades.some((x) => x.who === t.who)), 'les échanges possibles restent affichés');
+  assert.equal(second.res.recentlyRead, skipped.length);
+  const later = await reads(NOW + 30 * H);
+  assert.deepEqual(later.read, first.read, 'après 24 h, les premiers sont relus');
+  assert.equal(later.res.recentlyRead, 0);
+});
+
+test('runTrades : possesseurs ciblés', async () => {
+  const res = await runTrades(fakeApi(), DEFAULT_SETTINGS, opts);
+  assert.equal(res.fewWishes, 1, 'Ghost2 n’a qu’une carte de ma liste');
+  assert.ok(res.trades.some((t) => t.who === 'Zoe'), 'Zoe en a deux');
+  const strict = await runTrades(fakeApi(), { ...DEFAULT_SETTINGS, tradeOwnersMaxPerCard: 2 }, opts);
+  assert.equal(strict.commonCards, 1, 'la carte aux 3 possesseurs est ignorée');
+  const loose = await runTrades(fakeApi(), { ...DEFAULT_SETTINGS, tradeOwnersMinWishes: 1 }, opts);
+  assert.equal(loose.fewWishes, 0);
 });

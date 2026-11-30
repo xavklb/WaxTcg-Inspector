@@ -913,6 +913,50 @@ function tradeCard(t, rank) {
   );
 }
 
+/** Ce qui n'a pas été lu cette fois, et pourquoi. */
+function tradeReadNotes(res) {
+  const notesList = [];
+  if (res.commonCards) {
+    notesList.push(
+      `${res.commonCards} carte${plural(res.commonCards, '', 's')} de ta liste ${plural(res.commonCards, 'a', 'ont')} plus de ${fmt(res.ownersMaxPerCard)} possesseurs : ignorée${plural(res.commonCards, '', 's')} pour chercher des possesseurs.`,
+    );
+  }
+  if (res.fewWishes) {
+    notesList.push(
+      `${fmt(res.fewWishes)} possesseur${plural(res.fewWishes, '', 's')} ${plural(res.fewWishes, 'a', 'ont')} moins de ${res.ownersMinWishes} cartes de ta liste : pas lu${plural(res.fewWishes, '', 's')}.`,
+    );
+  }
+  if (res.recentlyRead) {
+    notesList.push(
+      `${fmt(res.recentlyRead)} joueur${plural(res.recentlyRead, '', 's')} lu${plural(res.recentlyRead, '', 's')} il y a moins de ${res.recheckHours} h sans échange possible : ${plural(res.recentlyRead, 'il sera relu', 'ils seront relus')} après ce délai.`,
+    );
+  }
+  if (res.remaining) {
+    notesList.push(`Encore ${fmt(res.remaining)} joueur${plural(res.remaining, '', 's')} à lire : relance l’analyse pour lire les suivants.`);
+  }
+  if (!notesList.length) return null;
+  return h(
+    'div',
+    { class: 'note' },
+    notesList.map((t) => h('p', { class: 'note' }, t)),
+    res.recentlyRead
+      ? h(
+          'button',
+          {
+            class: 'btn small',
+            disabled: Boolean(state.running),
+            title: 'Oublie les joueurs déjà lus : la prochaine analyse repart des plus prometteurs.',
+            onclick: async () => {
+              await store.set('tradeMemory', null);
+              start('trades');
+            },
+          },
+          'Tout relire maintenant',
+        )
+      : null,
+  );
+}
+
 function renderTrades(res) {
   const s = state.settings;
   const rerun =
@@ -930,9 +974,7 @@ function renderTrades(res) {
       `${res.wishes} souhait${plural(res.wishes, '', 's')}`,
     ].map((t) => h('span', null, t))),
     found.length ? h('p', { class: 'note' }, `Joueurs trouvés : ${found.join(', ')} (un joueur peut venir de plusieurs sources).`) : null,
-    res.found > res.partners
-      ? h('p', { class: 'note' }, `Les ${res.partners} plus prometteurs ont été lus (ceux qui ont le plus de tes souhaits d’abord). Augmente « Échanges : profils lus » dans les réglages pour en lire plus.`)
-      : null,
+    tradeReadNotes(res),
     res.noLabel ? h('p', { class: 'note' }, 'Tu n’as pas encore de label : pas de chat à lire.') : null,
     rerun ? h('p', { class: 'lead' }, 'Relance l’analyse pour appliquer tes nouveaux choix.') : null,
     h('h2', { class: 'section' }, `Échanges possibles (${res.trades.length})`),
@@ -1025,7 +1067,15 @@ const FIELDS = [
   { key: 'delayMs', label: 'Pause entre deux requêtes (ms)', hint: `${MIN_DELAY_MS} ms au moins`, step: 100 },
   { key: 'hypeRatio', label: 'Seuil « hype » (× cote de base de la rareté)', step: 0.5 },
   { key: 'auctionHorizonMin', label: 'Enchères qui finissent dans (minutes)', step: 5 },
-  { key: 'maxTradeProfiles', label: 'Échanges : profils lus', hint: '1 requête par joueur, 100 au plus', step: 1 },
+  { key: 'maxTradeProfiles', label: 'Échanges : profils lus par analyse', hint: '1 requête par joueur, 100 au plus', step: 1 },
+  {
+    key: 'tradeRecheckHours',
+    label: 'Échanges : relire un profil sans échange après (heures)',
+    hint: 'Entre-temps, les analyses suivantes lisent d’autres joueurs',
+    step: 1,
+  },
+  { key: 'tradeOwnersMinWishes', label: 'Échanges : possesseurs avec au moins … de mes souhaits', step: 1 },
+  { key: 'tradeOwnersMaxPerCard', label: 'Échanges : ignorer une carte souhaitée au-delà de … possesseurs', hint: 'Une carte très courante noie les autres', step: 50 },
 ];
 
 function settingsView() {
@@ -1278,6 +1328,7 @@ async function start(tab) {
   try {
     const res = await VIEWS[tab].run(api, state.settings, {
       fansCache: { get: () => store.get('artistFans'), set: (entry) => store.set('artistFans', entry) },
+      tradeMemory: { get: () => store.get('tradeMemory'), set: (memory) => store.set('tradeMemory', memory) },
       fetchText: fetchSnepText,
       progress: (msg) => {
         state.progress = msg;

@@ -42,6 +42,11 @@ import {
   rankTrades,
   tradeCandidates,
   tradeLink,
+  enoughWishes,
+  limitOwners,
+  loadTradeMemory,
+  readRecently,
+  tradeMemorySig,
   tradesInProgress,
   withoutReserved,
 } from './trades.js';
@@ -390,7 +395,7 @@ export async function runSell(api, settings, { now = Date.now, progress = () => 
  * (selon les sources choisies). Pour chacun, ce qu'il cherche parmi mes cartes et ce qu'il a de ma liste de souhaits,
  * l'échange le plus intéressant et équilibré, et le lien qui ouvre « Nouvel échange » déjà rempli sur le site.
  */
-export async function runTrades(api, settings, { now = Date.now, progress = () => {} } = {}) {
+export async function runTrades(api, settings, { now = Date.now, progress = () => {}, tradeMemory = null } = {}) {
   const use = { chat: settings.tradeFromChat !== false, wall: settings.tradeFromWall !== false, owners: settings.tradeFromOwners !== false };
   if (!use.chat && !use.wall && !use.owners) throw new Error('Choisis au moins une source de joueurs : chat du label, mur WAX FM ou possesseurs de tes souhaits.');
 
@@ -456,17 +461,24 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
       }
     }
   }
+  // Cartes trop courantes : leurs milliers de possesseurs noieraient les autres.
+  const limited = limitOwners(owners, settings.tradeOwnersMaxPerCard);
   const found = tradeCandidates({
     chat,
     wallPosts,
-    owners,
+    owners: limited.owners,
     giveable: new Set(giveable.keys()),
     wishes: new Set(myWishIds),
     me: game?.account ?? '',
   });
-  // Les places libérées par les échanges en cours vont aux joueurs suivants.
+  // Les places libérées vont aux joueurs suivants : échanges en cours, possesseurs de trop peu de mes souhaits
+  // et profils lus récemment sans échange possible ne sont pas relus.
+  const recheckMs = settings.tradeRecheckHours * 3_600_000;
+  const memory = loadTradeMemory(await tradeMemory?.get?.(), tradeMemorySig(myWishIds, settings), now(), recheckMs);
   const all = found.filter((c) => !inProgress.partners.has(c.who.toLowerCase()));
-  const partners = all.slice(0, settings.maxTradeProfiles);
+  const targeted = all.filter((c) => enoughWishes(c, settings.tradeOwnersMinWishes));
+  const fresh = targeted.filter((c) => !readRecently(memory, c.who));
+  const partners = fresh.slice(0, settings.maxTradeProfiles);
 
   const matches = [];
   const oneWay = { theyWant: 0, theyHave: 0 };
@@ -479,17 +491,25 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     } catch (e) {
       if (e?.code === 'ABORTED') throw e;
       notFound += 1;
+      memory.players[p.who.toLowerCase()] = now();
       continue;
     }
     if (!player?.username) {
       notFound += 1;
+      memory.players[p.who.toLowerCase()] = now();
       continue;
     }
     const m = matchPlayer(player, giveable, myWishIds, wishTracks);
-    if (m.give.length && m.want.length) matches.push({ partner: p, player, ...m });
-    else if (m.give.length) oneWay.theyWant += 1;
+    if (m.give.length && m.want.length) {
+      matches.push({ partner: p, player, ...m });
+      delete memory.players[p.who.toLowerCase()]; // un échange possible reste proposé à chaque analyse
+      continue;
+    }
+    memory.players[p.who.toLowerCase()] = now();
+    if (m.give.length) oneWay.theyWant += 1;
     else if (m.want.length) oneWay.theyHave += 1;
   }
+  await tradeMemory?.set?.(memory);
 
   // Cote des cartes que je veux (1 requête par carte, gardée en cache).
   const wantIds = [...new Set(matches.flatMap((m) => m.want.map((w) => String(w.track.id))))];
@@ -535,6 +555,13 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     bySource: { chat: count('chat'), wall: count('wall'), owners: count('owners') },
     noLabel: use.chat && !label,
     inProgress: found.length - all.length,
+    fewWishes: all.length - targeted.length,
+    recentlyRead: targeted.length - fresh.length,
+    remaining: fresh.length - partners.length,
+    commonCards: limited.common.length,
+    recheckHours: settings.tradeRecheckHours,
+    ownersMinWishes: settings.tradeOwnersMinWishes,
+    ownersMaxPerCard: settings.tradeOwnersMaxPerCard,
     notFound,
     giveable: giveable.size,
     wishes: myWishIds.length,
