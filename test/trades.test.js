@@ -12,6 +12,8 @@ import {
   rankTrades,
   tradeCandidates,
   tradeLink,
+  tradesInProgress,
+  withoutReserved,
 } from '../extension/lib/trades.js';
 import { respond, NOW } from '../dev/fixtures.js';
 
@@ -100,9 +102,30 @@ test('meilleur échange : sans équilibre possible, le plus proche, avec l’éc
   assert.equal(bestDeal([], [card(7, 1)]), null);
 });
 
-test('classement : équilibrés d’abord, puis ce que je reçois', () => {
-  const t = (who, fair, wantValue) => ({ who, deal: { fair, wantValue, balance: 0 } });
-  assert.deepEqual(rankTrades([t('a', false, 5000), t('b', true, 100), t('c', true, 900)]).map((x) => x.who), ['c', 'b', 'a']);
+test('classement : chat puis mur WAX FM puis possesseurs ; dans chaque groupe, équilibrés puis ce que je reçois', () => {
+  const t = (who, source, fair, wantValue) => ({ who, source, deal: { fair, wantValue, balance: 0 } });
+  const ranked = rankTrades([
+    t('own', 'owners', true, 9000),
+    t('wallFair', 'wall', true, 100),
+    t('chatUnfair', 'chat', false, 5000),
+    t('chatSmall', 'chat', true, 100),
+    t('chatBig', 'chat', true, 900),
+  ]);
+  assert.deepEqual(ranked.map((x) => x.who), ['chatBig', 'chatSmall', 'chatUnfair', 'wallFair', 'own']);
+});
+
+test('échanges en cours : joueurs écartés et cartes promises retirées', () => {
+  const { partners, reserved } = tradesInProgress([
+    { other: 'Kenzo', incoming: false, status: 'open', give: ['7003#2210', '7004'], want: ['7302#31'] },
+    { other: 'Lina', incoming: true, status: 'open', give: ['7300#11'], want: ['7004#6100'] },
+    { other: 'Zoe', incoming: false, status: 'declined', give: ['7005'], want: [] },
+  ]);
+  assert.deepEqual([...partners].sort(), ['kenzo', 'lina']);
+  assert.deepEqual(Object.fromEntries(reserved), { 7003: 1, 7004: 2 }, 'ce que je donne, dans les deux sens');
+  const giveable = new Map([['7003', { spare: 2 }], ['7004', { spare: 2 }], ['7005', { spare: 1 }]]);
+  const left = withoutReserved(giveable, reserved);
+  assert.deepEqual([...left.keys()], ['7003', '7005']);
+  assert.equal(left.get('7003').spare, 1);
 });
 
 test('lien d’échange du site', () => {
@@ -144,15 +167,17 @@ test('runTrades : chat du label seul, échanges dans les deux sens', async () =>
   const chatOnly = { tradeFromWall: false, tradeFromOwners: false };
   const res = await runTrades(api, { ...DEFAULT_SETTINGS, ...chatOnly, tradeLastCopies: false }, opts);
   assert.equal(res.label, 'bleu');
-  assert.equal(res.partners, 5, 'tous les auteurs du chat sauf moi');
+  assert.equal(res.partners, 4, 'les auteurs du chat, sans moi ni Kenzo (échange déjà en cours)');
+  assert.equal(res.inProgress, 1);
+  assert.ok(!api.calls.includes('/api/players/Kenzo'));
   assert.equal(res.notFound, 1);
   assert.ok(!api.calls.includes('/api/players/Moi'));
-  assert.deepEqual(res.trades.map((t) => t.who), ['Lina_92', 'Kenzo']);
+  assert.deepEqual(res.trades.map((t) => t.who), ['Lina_92']);
   const lina = res.trades[0];
   assert.deepEqual(lina.deal.give.map((c) => c.track.id), ['7004'], 'sans mes coups de cœur ni mes artistes protégés');
   assert.match(lina.link, /^#echange\/Lina_92\/7004\/\d+(,\d+)*$/);
   assert.deepEqual(res.oneWay, { theyWant: 0, theyHave: 1 });
-  assert.ok(api.calls.every((p) => !p.startsWith('/api/trades')), 'aucune proposition envoyée');
+  assert.deepEqual(api.calls.filter((p) => p.startsWith('/api/trades')), ['/api/trades'], 'lecture seule : aucune proposition envoyée');
 });
 
 test('runTrades : avec mes cartes likées, l’échange équilibré avec Lina_92', async () => {
@@ -195,7 +220,7 @@ test('possesseurs d’une carte : sans moi, sans les exemplaires en vente', () =
   assert.deepEqual(cardOwners(null), []);
 });
 
-test('joueurs de plusieurs sources : réunis par pseudo, ceux qui ont mes souhaits d’abord', () => {
+test('joueurs de plusieurs sources : réunis par pseudo, chat puis mur WAX FM puis possesseurs', () => {
   const out = tradeCandidates({
     chat: [{ who: 'lina', lastAt: 50, lastText: 'salut' }, { who: 'Chatty', lastAt: 90, lastText: 'yo' }],
     wallPosts: [
@@ -208,21 +233,24 @@ test('joueurs de plusieurs sources : réunis par pseudo, ceux qui ont mes souhai
     wishes: new Set(['8', '9']),
     me: 'Moi',
   });
-  assert.deepEqual(out.map((c) => c.who), ['lina', 'Zoe', 'Wally', 'Chatty']);
+  assert.deepEqual(out.map((c) => [c.who, c.source]), [['lina', 'chat'], ['Chatty', 'chat'], ['Wally', 'wall'], ['Zoe', 'owners']]);
   const lina = out[0];
-  assert.deepEqual(lina.sources.sort(), ['chat', 'owners', 'wall']);
+  assert.deepEqual(lina.sources, ['chat', 'wall', 'owners']);
   assert.equal(lina.wallWants, 1);
   assert.equal(lina.ownsWishes, 1);
   assert.equal(lina.lastText, 'WAX FM : je cherche', 'le plus récent');
-  assert.equal(out[1].ownsWishes, 2);
+  assert.equal(out[3].ownsWishes, 2);
   assert.ok(!out.some((c) => c.who === 'Moi'));
 });
 
 test('runTrades : le mur WAX FM et les possesseurs de mes souhaits trouvent d’autres joueurs', async () => {
   const api = fakeApi();
   const res = await runTrades(api, DEFAULT_SETTINGS, opts);
-  assert.deepEqual(res.bySource, { chat: 5, wall: 6, owners: 6 });
-  assert.equal(res.found, 10);
+  assert.deepEqual(res.bySource, { chat: 4, wall: 5, owners: 5 });
+  assert.equal(res.found, 9);
+  assert.equal(res.inProgress, 1);
+  assert.deepEqual(res.trades.map((t) => [t.source, t.who]), [['chat', 'Nadia'], ['chat', 'Lina_92'], ['wall', 'MawKuro'], ['owners', 'Zoe']]);
+  assert.ok(!res.trades.some((t) => t.who === 'Kenzo'), 'échange déjà en cours avec Kenzo');
   const who = res.trades.map((t) => t.who);
   assert.ok(who.includes('Zoe'), 'Zoe n’écrit pas dans le chat mais a une carte de ma liste');
   assert.ok(who.includes('MawKuro'), 'MawKuro cherche une de mes cartes sur le mur WAX FM');
@@ -234,7 +262,7 @@ test('runTrades : le mur WAX FM et les possesseurs de mes souhaits trouvent d’
 
 test('runTrades : une seule source à la fois', async () => {
   const wall = await runTrades(fakeApi(), { ...DEFAULT_SETTINGS, tradeFromChat: false, tradeFromOwners: false }, opts);
-  assert.deepEqual(wall.bySource, { chat: 0, wall: 6, owners: 0 });
+  assert.deepEqual(wall.bySource, { chat: 0, wall: 5, owners: 0 });
   assert.ok(wall.trades.some((t) => t.who === 'MawKuro'));
   const owners = fakeApi();
   const own = await runTrades(owners, { ...DEFAULT_SETTINGS, tradeFromChat: false, tradeFromWall: false }, opts);

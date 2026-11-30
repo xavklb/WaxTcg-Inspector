@@ -615,3 +615,12 @@ details.rejected .card {
 .trade-side .artist {
   color: var(--muted);
 }
+
+.trade-group {
+  margin: 16px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

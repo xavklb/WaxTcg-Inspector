@@ -27,7 +27,41 @@ export function chatPartners(messages) {
   return [...byWho.values()].sort((a, b) => b.lastAt - a.lastAt);
 }
 
-export const TRADE_SOURCES = ['chat', 'wall', 'owners'];
+export const TRADE_SOURCES = ['chat', 'wall', 'owners']; // ordre d'affichage : chat, puis mur WAX FM, puis possesseurs
+const sourceRank = (src) => {
+  const i = TRADE_SOURCES.indexOf(src);
+  return i < 0 ? TRADE_SOURCES.length : i;
+};
+
+/**
+ * Échanges en cours sur le site (/api/trades → trades : [{ other, incoming, status, give, want }], status 'open').
+ * partners : pseudos (en minuscules) avec qui j'ai déjà un échange en cours, dans un sens ou dans l'autre ;
+ * reserved : Map id → nombre de mes exemplaires déjà engagés dans ces échanges (ce que je donne).
+ * Les cartes sont notées « id » ou « id#numéro ».
+ */
+export function tradesInProgress(trades) {
+  const partners = new Set();
+  const reserved = new Map();
+  for (const t of trades ?? []) {
+    if (t?.status !== 'open' || !t.other) continue;
+    partners.add(String(t.other).toLowerCase());
+    for (const ref of (t.incoming ? t.want : t.give) ?? []) {
+      const id = String(ref).split('#')[0];
+      reserved.set(id, (reserved.get(id) ?? 0) + 1);
+    }
+  }
+  return { partners, reserved };
+}
+
+/** Retire de mes cartes à donner les exemplaires déjà promis dans un échange en cours. */
+export function withoutReserved(giveable, reserved) {
+  const out = new Map();
+  for (const [id, c] of giveable) {
+    const spare = c.spare - (reserved?.get(id) ?? 0);
+    if (spare > 0) out.set(id, spare === c.spare ? c : { ...c, spare });
+  }
+  return out;
+}
 export const TRADE_MAX_WISH_CARDS = 50; // fiches de mes souhaits lues pour trouver leurs possesseurs (1 requête chacune)
 
 /**
@@ -46,7 +80,9 @@ export function cardOwners(info) {
  * - wallPosts : annonces du mur WAX FM ({ kind: 'want' | 'give', track, who, note, at, mine }) ;
  * - owners : Map id d'une carte de ma liste de souhaits → pseudos qui la possèdent.
  * giveable : cartes que je peux donner (ids) ; wishes : ma liste de souhaits (ids) ; me : mon pseudo.
- * Les plus prometteurs d'abord : ceux qui ont mes souhaits, puis ceux qui cherchent mes cartes, puis les plus récents.
+ * Ordre : d'abord les joueurs du chat, puis ceux du mur WAX FM, puis les possesseurs (`source` : la première des trois
+ * où le joueur apparaît) ; dans chaque groupe, ceux qui ont le plus de mes souhaits, puis ceux qui cherchent mes cartes,
+ * puis les plus récents.
  */
 export function tradeCandidates({ chat = [], wallPosts = [], owners = new Map(), giveable = new Set(), wishes = new Set(), me = '' }) {
   const byKey = new Map();
@@ -94,8 +130,11 @@ export function tradeCandidates({ chat = [], wallPosts = [], owners = new Map(),
   }
   const score = (c) => 3 * c.ownsWishes.size + 2 * c.wallWants + (c.sources.has('chat') ? 1 : 0) + (c.sources.has('wall') ? 0.5 : 0);
   return [...byKey.values()]
-    .map((c) => ({ ...c, sources: [...c.sources], ownsWishes: c.ownsWishes.size, score: score(c) }))
-    .sort((a, b) => b.score - a.score || b.lastAt - a.lastAt);
+    .map((c) => {
+      const sources = TRADE_SOURCES.filter((src) => c.sources.has(src));
+      return { ...c, sources, source: sources[0], ownsWishes: c.ownsWishes.size, score: score(c) };
+    })
+    .sort((a, b) => sourceRank(a.source) - sourceRank(b.source) || b.score - a.score || b.lastAt - a.lastAt);
 }
 
 /**
@@ -235,10 +274,17 @@ function better(a, b) {
   return a.give.length + a.want.length < b.give.length + b.want.length;
 }
 
-/** Les échanges proposés, les meilleurs d'abord : équilibrés, puis ce que je reçois. */
+/**
+ * Les échanges proposés : ceux du chat, puis du mur WAX FM, puis des possesseurs (`source`) ;
+ * dans chaque groupe, les équilibrés d'abord, puis ce que je reçois.
+ */
 export function rankTrades(trades) {
   return [...(trades ?? [])].sort(
-    (a, b) => Number(b.deal.fair) - Number(a.deal.fair) || b.deal.wantValue - a.deal.wantValue || a.deal.balance - b.deal.balance,
+    (a, b) =>
+      sourceRank(a.source) - sourceRank(b.source) ||
+      Number(b.deal.fair) - Number(a.deal.fair) ||
+      b.deal.wantValue - a.deal.wantValue ||
+      a.deal.balance - b.deal.balance,
   );
 }
 
