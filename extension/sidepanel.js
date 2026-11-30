@@ -805,6 +805,11 @@ function renderSnep(res) {
 
 const TRADE_OPTIONS = [
   {
+    key: 'tradeLastCopies',
+    short: 'mes cartes en un seul exemplaire',
+    hint: 'Coché : tes cartes sans doublon peuvent être proposées (tu ne les auras plus). Décoché : seulement tes doublons, tu gardes toujours un exemplaire.',
+  },
+  {
     key: 'tradeLikedArtists',
     short: 'mes artistes likés ♥ et protégés 🛡',
     hint: 'Décoché : aucun titre de tes artistes likés ou protégés n’est proposé dans un échange.',
@@ -826,6 +831,7 @@ function tradeLine(c, liked = false) {
     h('span', { class: 'trade-title' }, c.track.title, h('span', { class: 'artist' }, ` · ${c.track.artist ?? ''}`)),
     liked && c.likedArtist ? h('span', { title: 'Artiste liké ou protégé' }, ' ♥') : null,
     liked && c.likedSong ? h('span', { title: 'Titre avec un coup de cœur (le numéro en cœur reste chez toi)' }, ' ❤') : null,
+    liked && c.last ? h('span', { class: 'badge warn', title: 'Ton seul exemplaire : tu ne l’auras plus' }, 'dernier') : null,
     h('span', { class: 'num muted' }, notes(c.value)),
   );
 }
@@ -863,7 +869,7 @@ function tradeCard(t, rank) {
     ),
     h('div', { class: 'meta' }, [
       balance,
-      badge(`il cherche ${t.theyWant} de tes doublons`),
+      badge(`il cherche ${t.theyWant} de tes cartes`),
       badge(`il a ${t.theyHave} de tes souhaits`),
     ]),
     h('div', { class: 'trade-side' }, h('span', { class: 'k' }, `Tu donnes · ${notes(d.giveValue)}`), h('ul', null, d.give.map((c) => tradeLine(c, true)))),
@@ -879,11 +885,11 @@ function tradeCard(t, rank) {
 function renderTrades(res) {
   const s = state.settings;
   const rerun =
-    res.options && (res.options.tradeLikedArtists !== s.tradeLikedArtists || res.options.tradeLikedSongs !== s.tradeLikedSongs);
+    res.options && TRADE_OPTIONS.some((o) => res.options[o.key] !== undefined && res.options[o.key] !== s[o.key]);
   return [
     h('p', { class: 'summary num' }, [
       `${res.partners} joueur${plural(res.partners, '', 's')} du chat`,
-      `${res.giveable} doublon${plural(res.giveable, '', 's')} échangeable${plural(res.giveable, '', 's')}`,
+      `${res.giveable} carte${plural(res.giveable, '', 's')} échangeable${plural(res.giveable, '', 's')}`,
       `${res.wishes} souhait${plural(res.wishes, '', 's')}`,
     ].map((t) => h('span', null, t))),
     rerun ? h('p', { class: 'lead' }, 'Relance l’analyse pour appliquer tes nouveaux choix.') : null,
@@ -892,14 +898,14 @@ function renderTrades(res) {
       ? h(
           'p',
           { class: 'lead' },
-          'Chacun cherche certains de tes doublons et a des cartes de ta liste de souhaits. « Préparer l’échange » ouvre « Nouvel échange » déjà rempli sur WAX (la page se recharge) : tu vérifies et tu l’envoies toi-même. Valeurs à la cote.',
+          'Chacun cherche certaines de tes cartes et a des cartes de ta liste de souhaits. « Préparer l’échange » ouvre « Nouvel échange » déjà rempli sur WAX (la page se recharge) : tu vérifies et tu l’envoies toi-même. Valeurs à la cote.',
         )
       : h(
           'p',
           { class: 'empty' },
           !res.wishes
             ? 'Ta liste de souhaits est vide : ajoute des cartes (« Me prévenir si en vente » sur leur fiche) pour trouver des échanges.'
-            : 'Personne dans le chat ne cherche tes doublons tout en ayant une carte de ta liste de souhaits.',
+            : 'Personne dans le chat ne cherche tes cartes tout en ayant une carte de ta liste de souhaits.',
         ),
     res.trades.map((t, i) => tradeCard(t, i + 1)),
     res.oneWay.theyWant || res.oneWay.theyHave || res.notFound
@@ -907,8 +913,8 @@ function renderTrades(res) {
           'p',
           { class: 'note' },
           [
-            res.oneWay.theyWant ? `${res.oneWay.theyWant} joueur${plural(res.oneWay.theyWant, '', 's')} cherche${plural(res.oneWay.theyWant, '', 'nt')} tes doublons sans avoir tes souhaits.` : '',
-            res.oneWay.theyHave ? `${res.oneWay.theyHave} joueur${plural(res.oneWay.theyHave, '', 's')} ${plural(res.oneWay.theyHave, 'a', 'ont')} tes souhaits sans chercher tes doublons.` : '',
+            res.oneWay.theyWant ? `${res.oneWay.theyWant} joueur${plural(res.oneWay.theyWant, '', 's')} cherche${plural(res.oneWay.theyWant, '', 'nt')} tes cartes sans avoir tes souhaits.` : '',
+            res.oneWay.theyHave ? `${res.oneWay.theyHave} joueur${plural(res.oneWay.theyHave, '', 's')} ${plural(res.oneWay.theyHave, 'a', 'ont')} tes souhaits sans chercher tes cartes.` : '',
             res.notFound ? `${res.notFound} profil${plural(res.notFound, '', 's')} introuvable${plural(res.notFound, '', 's')}.` : '',
           ]
             .filter(Boolean)
@@ -942,7 +948,7 @@ const VIEWS = {
   trades: {
     label: 'Échanges',
     intro:
-      'Les joueurs qui écrivent dans le chat de ton label, qui cherchent tes doublons et ont des cartes de ta liste de souhaits. Pour chacun, l’échange équilibré où tu reçois le plus (5 cartes au plus de chaque côté).',
+      'Les joueurs qui écrivent dans le chat de ton label, qui cherchent tes cartes et ont des cartes de ta liste de souhaits. Pour chacun, l’échange équilibré où tu reçois le plus (5 cartes au plus de chaque côté).',
     controls: tradeOptions,
     run: runTrades,
     render: renderTrades,

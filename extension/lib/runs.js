@@ -374,7 +374,7 @@ export async function runSell(api, settings, { now = Date.now, progress = () => 
 }
 
 /**
- * Échanges : les joueurs qui ont écrit dans le chat du label, ce qu'ils cherchent parmi mes doublons
+ * Échanges : les joueurs qui ont écrit dans le chat du label, ce qu'ils cherchent parmi mes cartes
  * et ce qu'ils ont de ma liste de souhaits. Pour chacun, l'échange le plus intéressant et équilibré,
  * avec le lien qui ouvre « Nouvel échange » déjà rempli sur le site.
  */
@@ -408,6 +408,7 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     protectedArtistIds: game?.state?.protectArtists ?? [],
     likedArtists: settings.tradeLikedArtists,
     likedSongs: settings.tradeLikedSongs,
+    lastCopies: settings.tradeLastCopies,
   });
   const wishTracks = new Map(wishes.filter((w) => w?.track?.id).map((w) => [String(w.track.id), w.track]));
   const myWishIds = [...wishTracks.keys()];
@@ -477,6 +478,10 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     wishes: myWishIds.length,
     oneWay,
     trades: rankTrades(trades),
-    options: { tradeLikedArtists: Boolean(settings.tradeLikedArtists), tradeLikedSongs: Boolean(settings.tradeLikedSongs) },
+    options: {
+      tradeLikedArtists: Boolean(settings.tradeLikedArtists),
+      tradeLikedSongs: Boolean(settings.tradeLikedSongs),
+      tradeLastCopies: Boolean(settings.tradeLastCopies),
+    },
   };
 }
