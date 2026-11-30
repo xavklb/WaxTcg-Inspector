@@ -32,6 +32,7 @@ import {
   withoutListed,
 } from './analysis.js';
 import { PREFILL_EXTRA_DETAILS, prefillPlan } from './prefill.js';
+import { bestDeal, chatPartners, giveableCards, matchPlayer, rankTrades, tradeLink } from './trades.js';
 
 const DETAIL_TTL = 5 * 60_000;
 
@@ -369,5 +370,113 @@ export async function runSell(api, settings, { now = Date.now, progress = () => 
     options: { sellFavorites: settings.sellFavorites !== false, sellProtectedArtists: settings.sellProtectedArtists !== false },
     demandOthers: demand.others.filter((o) => !listedTracks.has(String(o.track.id))),
     wantPosts: wallPosts.filter((p) => p?.kind === 'want' && !p.mine).length,
+  };
+}
+
+/**
+ * Échanges : les joueurs qui ont écrit dans le chat du label, ce qu'ils cherchent parmi mes doublons
+ * et ce qu'ils ont de ma liste de souhaits. Pour chacun, l'échange le plus intéressant et équilibré,
+ * avec le lien qui ouvre « Nouvel échange » déjà rempli sur le site.
+ */
+export async function runTrades(api, settings, { now = Date.now, progress = () => {} } = {}) {
+  progress('Lecture du chat du label…');
+  const chat = await api.get('/api/labels/chat?after=0', { ttlMs: 30_000 });
+  if (!chat?.label) throw new Error('Tu n’as pas encore de label : rejoins-en un pour lire son chat.');
+  const partners = chatPartners(chat.messages).slice(0, settings.maxTradeProfiles);
+
+  progress('Lecture de ta collection et de ta liste de souhaits…');
+  const game = await api.get('/api/game');
+  const stats = await api.get('/api/stats');
+  const market = await api.get('/api/market?sort=recent&count=90', { ttlMs: 30_000 });
+  const wishes = (await api.get('/api/wishes', { ttlMs: 30_000 }))?.wishes ?? [];
+  let likedArtistIds = [];
+  try {
+    likedArtistIds = (await api.get('/api/artists/likes'))?.ids ?? [];
+  } catch (e) {
+    if (e?.code === 'ABORTED') throw e;
+  }
+
+  // Un numéro déjà en vente n'est plus dans le classeur : il ne peut pas être donné.
+  const listedSerials = {};
+  for (const l of market?.mine?.listings ?? []) {
+    if (l.status === 'open' && l.serial != null) (listedSerials[String(l.trackId)] ??= []).push(l.serial);
+  }
+  const giveable = giveableCards({
+    tracks: game?.tracks ?? [],
+    stats: withoutListed(stats, listedSerials),
+    likedArtistIds,
+    protectedArtistIds: game?.state?.protectArtists ?? [],
+    likedArtists: settings.tradeLikedArtists,
+    likedSongs: settings.tradeLikedSongs,
+  });
+  const wishTracks = new Map(wishes.filter((w) => w?.track?.id).map((w) => [String(w.track.id), w.track]));
+  const myWishIds = [...wishTracks.keys()];
+
+  const matches = [];
+  const oneWay = { theyWant: 0, theyHave: 0 };
+  let notFound = 0;
+  for (const [i, p] of partners.entries()) {
+    progress(`Profils du chat : ${p.who} (${i + 1}/${partners.length})…`);
+    let player;
+    try {
+      player = await api.get(`/api/players/${encodeURIComponent(p.who)}`, { ttlMs: 60_000 });
+    } catch (e) {
+      if (e?.code === 'ABORTED') throw e;
+      notFound += 1;
+      continue;
+    }
+    if (!player?.username) {
+      notFound += 1;
+      continue;
+    }
+    const m = matchPlayer(player, giveable, myWishIds, wishTracks);
+    if (m.give.length && m.want.length) matches.push({ partner: p, player, ...m });
+    else if (m.give.length) oneWay.theyWant += 1;
+    else if (m.want.length) oneWay.theyHave += 1;
+  }
+
+  // Cote des cartes que je veux (1 requête par carte, gardée en cache).
+  const wantIds = [...new Set(matches.flatMap((m) => m.want.map((w) => String(w.track.id))))];
+  const quotes = new Map();
+  for (const [i, id] of wantIds.entries()) {
+    progress(`Cote des cartes que tu cherches (${i + 1}/${wantIds.length})…`);
+    try {
+      quotes.set(id, (await api.get(`/api/market/${id}`, { ttlMs: DETAIL_TTL }))?.quote ?? null);
+    } catch (e) {
+      if (e?.code === 'ABORTED') throw e;
+    }
+  }
+
+  const trades = [];
+  for (const m of matches) {
+    for (const w of m.want) w.value = quotes.get(String(w.track.id)) ?? RARITY[w.track.rarity]?.base ?? 0;
+    const deal = bestDeal(m.give, m.want);
+    if (!deal) continue;
+    trades.push({
+      who: m.player.username,
+      lastAt: m.partner.lastAt,
+      lastText: m.partner.lastText,
+      theyWant: m.give.length,
+      theyHave: m.want.length,
+      deal,
+      link: tradeLink(
+        m.player.username,
+        deal.give.map((c) => c.track.id),
+        deal.want.map((c) => c.track.id),
+      ),
+    });
+  }
+
+  return {
+    at: now(),
+    wallet: wallet(game),
+    label: chat.label,
+    partners: partners.length,
+    notFound,
+    giveable: giveable.size,
+    wishes: myWishIds.length,
+    oneWay,
+    trades: rankTrades(trades),
+    options: { tradeLikedArtists: Boolean(settings.tradeLikedArtists), tradeLikedSongs: Boolean(settings.tradeLikedSongs) },
   };
 }

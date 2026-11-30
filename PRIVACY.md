@@ -1,6 +1,6 @@
 # Politique de confidentialité de WAX Inspector
 
-*Dernière mise à jour : 24 novembre 2026*
+*Dernière mise à jour : 30 novembre 2026*
 
 WAX Inspector est une extension Chrome non officielle qui aide les joueurs de WAX (waxtcg.com) à décider quoi acheter, quoi vendre et quel deck jouer. Elle n'a aucun lien avec les créateurs de WAX.
 
@@ -10,7 +10,7 @@ L'extension n'a ni serveur, ni compte, ni publicité, ni statistiques d'usage. *
 
 ## Ce que l'extension lit
 
-- **Les données de ton compte WAX**, uniquement quand tu cliques sur « Analyser » : ton solde, ta collection et sa valeur, tes annonces, le Marché, les enchères, ton deck Face to Face et les annonces publiques du mur WAX FM (avec les pseudonymes des joueurs qui les ont publiées). Ces données sont lues sur waxtcg.com par des requêtes de consultation (GET), avec la session déjà ouverte dans ton navigateur, comme le fait le site lui-même. L'extension ne lit jamais ton mot de passe ni tes cookies.
+- **Les données de ton compte WAX**, uniquement quand tu cliques sur « Analyser » : ton solde, ta collection et sa valeur, tes annonces, le Marché, les enchères, ton deck Face to Face les annonces publiques du mur WAX FM (avec les pseudonymes des joueurs qui les ont publiées), ta liste de souhaits, tes artistes likés et, dans l'onglet Échanges, les derniers messages du chat de ton label et le profil public des joueurs qui y ont écrit (pseudonyme, cartes échangeables, liste de souhaits). Ces données sont lues sur waxtcg.com par des requêtes de consultation (GET), avec la session déjà ouverte dans ton navigateur, comme le fait le site lui-même. L'extension ne lit jamais ton mot de passe ni tes cookies.
 - **Le solde affiché sur la page waxtcg.com** (Mélodies, gemmes), relu à l'écran pour l'afficher en direct dans le panneau. Ce n'est pas une requête au site.
 - **La liste publique des certifications** du site snepmusique.com, dans l'onglet SNEP, sans cookies.
 
@@ -20,7 +20,7 @@ L'extension n'accède à aucun autre site et ne lit pas ton historique de naviga
 
 Dans le stockage local de Chrome (`chrome.storage.local`), sur ton appareil uniquement :
 
-- tes réglages (budget, seuils, format de l'annonce pour le chat du label, choix de proposer ou non tes coups de cœur) ;
+- tes réglages (budget, seuils, format de l'annonce pour le chat du label, choix de proposer ou non tes coups de cœur et tes artistes likés) ;
 - les résultats de tes dernières analyses ;
 - le nombre de fans des artistes de ta collection, relu une fois par jour.
 

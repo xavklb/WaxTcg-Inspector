@@ -76,6 +76,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   auctionHorizonMin: 120, // enchères qui se terminent dans ce délai
   sellFavorites: true, // proposer à la vente mes cartes en coup de cœur ❤
   sellProtectedArtists: true, // proposer à la vente les titres de mes artistes protégés 🛡
+  tradeLikedArtists: false, // échanges : proposer les titres de mes artistes likés ♥ et protégés 🛡
+  tradeLikedSongs: false, // échanges : proposer les titres où j'ai un coup de cœur ❤ (jamais le numéro en cœur)
+  maxTradeProfiles: 30, // échanges : joueurs du chat du label dont on lit le profil (1 requête chacun)
 });
 
 const LIMITS = {
@@ -90,9 +93,10 @@ const LIMITS = {
   hypeRatio: [1, 100],
   minHypeValue: [0, 1_000_000],
   auctionHorizonMin: [5, 24 * 60],
+  maxTradeProfiles: [1, 60],
 };
 
-const FLAGS = ['sellFavorites', 'sellProtectedArtists'];
+const FLAGS = ['sellFavorites', 'sellProtectedArtists', 'tradeLikedArtists', 'tradeLikedSongs'];
 
 /** Fusionne des réglages saisis avec les valeurs par défaut, en bornant chaque valeur. */
 export function normalizeSettings(raw = {}) {

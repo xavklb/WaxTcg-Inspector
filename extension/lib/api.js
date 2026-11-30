@@ -100,6 +100,20 @@ export class WaxApi {
     return res;
   }
 
+  /** Ouvre « Nouvel échange » déjà rempli dans l'onglet WAX (la page se recharge). Rien n'est envoyé. */
+  async openTrade(link) {
+    const tab = await this.findTab();
+    await chrome.tabs.update(tab.id, { active: true });
+    let res;
+    try {
+      res = await chrome.tabs.sendMessage(tab.id, { type: 'wax-inspector:open-trade', link });
+    } catch {
+      res = null;
+    }
+    if (!res) throw new WaxError('NO_BRIDGE', 'Recharge l’onglet WAX (F5) pour activer l’extension, puis relance.');
+    if (!res.ok) throw new WaxError('TRADE', res.error ?? 'Impossible d’ouvrir l’échange.');
+  }
+
   async openCard(trackId) {
     const tab = await this.findTab();
     await chrome.tabs.update(tab.id, { active: true });
