@@ -337,6 +337,8 @@ function cardInfo(id) {
     },
     popularity: { rank: s.track.rank },
     history: { addedAt: NOW - 30 * 86_400_000, ups: [] },
+    friends: [],
+    all: OWNERS[id] ?? [],
   };
 }
 
@@ -424,6 +426,16 @@ const PLAYERS = {
   Kenzo: player('Kenzo', [7004], [7302]),
   Prod: player('Prod', [7000], []),
   Nadia: player('Nadia', [7002, 7005], [7303]),
+  MawKuro: player('MawKuro', [7012], [7302]), // vu sur le mur WAX FM
+  Zoe: player('Zoe', [7004, 7017], [7302]), // trouvée parmi les possesseurs de mes souhaits
+};
+// Possesseurs des cartes de ma liste de souhaits (fiche /api/cards/{id} → all).
+const copyOf = (serial, owner, extra = {}) => ({ serial, owner, price: null, mine: false, edition: false, ...extra });
+const OWNERS = {
+  7300: [copyOf(11, 'Lina_92'), copyOf(12, null, { price: 950 })],
+  7301: [copyOf(21, 'Lina_92'), copyOf(22, 'Ghost2')],
+  7302: [copyOf(31, 'Kenzo'), copyOf(32, 'Zoe'), copyOf(33, 'MawKuro'), copyOf(34, 'Moi', { mine: true })],
+  7303: [copyOf(41, 'Nadia')],
 };
 const ARTIST_LIKES = { ids: [artistIdOf('Saphir')] };
 

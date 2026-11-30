@@ -1,4 +1,5 @@
-// Échanges avec les joueurs du chat du label : qui cherche mes doublons et a des cartes de ma liste de souhaits.
+// Échanges : joueurs du chat du label, du mur WAX FM ou qui possèdent mes souhaits, qui cherchent mes cartes
+// et ont des cartes de ma liste de souhaits.
 // Calculs purs (sans accès réseau). La lecture de l'API est dans runs.js (runTrades).
 import { RARITY } from './constants.js';
 
@@ -24,6 +25,77 @@ export function chatPartners(messages) {
     byWho.set(m.who, p);
   }
   return [...byWho.values()].sort((a, b) => b.lastAt - a.lastAt);
+}
+
+export const TRADE_SOURCES = ['chat', 'wall', 'owners'];
+export const TRADE_MAX_WISH_CARDS = 50; // fiches de mes souhaits lues pour trouver leurs possesseurs (1 requête chacune)
+
+/**
+ * Possesseurs d'une carte d'après sa fiche (/api/cards/{id} → all : [{ serial, owner, price, mine }]).
+ * Un exemplaire en vente n'est pas compté : il se trouve au Marché.
+ */
+export function cardOwners(info) {
+  const names = new Set();
+  for (const c of info?.all ?? []) if (c?.owner && !c.mine && c.price == null) names.add(c.owner);
+  return [...names];
+}
+
+/**
+ * Joueurs à qui proposer un échange, venus de plusieurs sources et réunis par pseudo :
+ * - chat : auteurs du chat du label (chatPartners) ;
+ * - wallPosts : annonces du mur WAX FM ({ kind: 'want' | 'give', track, who, note, at, mine }) ;
+ * - owners : Map id d'une carte de ma liste de souhaits → pseudos qui la possèdent.
+ * giveable : cartes que je peux donner (ids) ; wishes : ma liste de souhaits (ids) ; me : mon pseudo.
+ * Les plus prometteurs d'abord : ceux qui ont mes souhaits, puis ceux qui cherchent mes cartes, puis les plus récents.
+ */
+export function tradeCandidates({ chat = [], wallPosts = [], owners = new Map(), giveable = new Set(), wishes = new Set(), me = '' }) {
+  const byKey = new Map();
+  const meKey = String(me ?? '').toLowerCase();
+  const get = (who) => {
+    const key = String(who).toLowerCase();
+    if (!who || key === meKey) return null;
+    if (!byKey.has(key)) {
+      byKey.set(key, { who, sources: new Set(), lastAt: 0, lastText: '', ownsWishes: new Set(), wallWants: 0, wallGives: 0 });
+    }
+    return byKey.get(key);
+  };
+  const seen = (c, at, text) => {
+    if ((at ?? 0) >= c.lastAt) {
+      c.lastAt = at ?? 0;
+      c.lastText = text || c.lastText;
+    }
+  };
+  for (const p of chat) {
+    const c = get(p.who);
+    if (!c) continue;
+    c.sources.add('chat');
+    seen(c, p.lastAt, p.lastText);
+  }
+  for (const post of wallPosts ?? []) {
+    if (!post || post.mine) continue;
+    const c = get(post.who);
+    if (!c) continue;
+    c.sources.add('wall');
+    const id = String(post.track?.id ?? '');
+    if (post.kind === 'want' && giveable.has(id)) c.wallWants += 1;
+    if (post.kind === 'give' && wishes.has(id)) {
+      c.wallGives += 1;
+      c.ownsWishes.add(id);
+    }
+    seen(c, post.at, post.note ? `WAX FM : ${post.note}` : '');
+  }
+  for (const [id, names] of owners ?? []) {
+    for (const who of names ?? []) {
+      const c = get(who);
+      if (!c) continue;
+      c.sources.add('owners');
+      c.ownsWishes.add(String(id));
+    }
+  }
+  const score = (c) => 3 * c.ownsWishes.size + 2 * c.wallWants + (c.sources.has('chat') ? 1 : 0) + (c.sources.has('wall') ? 0.5 : 0);
+  return [...byKey.values()]
+    .map((c) => ({ ...c, sources: [...c.sources], ownsWishes: c.ownsWishes.size, score: score(c) }))
+    .sort((a, b) => b.score - a.score || b.lastAt - a.lastAt);
 }
 
 /**
@@ -122,9 +194,9 @@ export function bestDeal(give, want, { maxPerSide = TRADE_MAX_PER_SIDE, fairRati
       else hi = mid;
     }
     const around = [gives[lo - 1], gives[lo]].filter(Boolean);
-    return around.sort(
-      (a, b) => Math.abs(a.total - target) - Math.abs(b.total - target) || lastOf(a) - lastOf(b) || a.cards.length - b.cards.length,
-    )[0];
+    // Le plus proche en proportion (l'équilibre se mesure en rapport, pas en Mélodies).
+    const off = (g) => Math.abs(Math.log(Math.max(1, g.total) / Math.max(1, target)));
+    return around.sort((a, b) => off(a) - off(b) || lastOf(a) - lastOf(b) || a.cards.length - b.cards.length)[0];
   };
 
   let best = null;

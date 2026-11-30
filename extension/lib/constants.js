@@ -79,7 +79,10 @@ export const DEFAULT_SETTINGS = Object.freeze({
   tradeLikedArtists: false, // échanges : proposer les titres de mes artistes likés ♥ et protégés 🛡
   tradeLikedSongs: false, // échanges : proposer les titres où j'ai un coup de cœur ❤ (jamais le numéro en cœur)
   tradeLastCopies: true, // échanges : proposer aussi mes cartes en un seul exemplaire
-  maxTradeProfiles: 30, // échanges : joueurs du chat du label dont on lit le profil (1 requête chacun)
+  tradeFromChat: true, // échanges : joueurs du chat du label
+  tradeFromWall: true, // échanges : auteurs d'annonces du mur WAX FM
+  tradeFromOwners: true, // échanges : possesseurs des cartes de ma liste de souhaits
+  maxTradeProfiles: 40, // échanges : profils de joueurs lus (1 requête chacun)
 });
 
 const LIMITS = {
@@ -94,10 +97,19 @@ const LIMITS = {
   hypeRatio: [1, 100],
   minHypeValue: [0, 1_000_000],
   auctionHorizonMin: [5, 24 * 60],
-  maxTradeProfiles: [1, 60],
+  maxTradeProfiles: [1, 100],
 };
 
-const FLAGS = ['sellFavorites', 'sellProtectedArtists', 'tradeLikedArtists', 'tradeLikedSongs', 'tradeLastCopies'];
+const FLAGS = [
+  'sellFavorites',
+  'sellProtectedArtists',
+  'tradeLikedArtists',
+  'tradeLikedSongs',
+  'tradeLastCopies',
+  'tradeFromChat',
+  'tradeFromWall',
+  'tradeFromOwners',
+];
 
 /** Fusionne des réglages saisis avec les valeurs par défaut, en bornant chaque valeur. */
 export function normalizeSettings(raw = {}) {

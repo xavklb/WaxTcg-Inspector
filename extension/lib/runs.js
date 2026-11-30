@@ -32,7 +32,17 @@ import {
   withoutListed,
 } from './analysis.js';
 import { PREFILL_EXTRA_DETAILS, prefillPlan } from './prefill.js';
-import { bestDeal, chatPartners, giveableCards, matchPlayer, rankTrades, tradeLink } from './trades.js';
+import {
+  TRADE_MAX_WISH_CARDS,
+  bestDeal,
+  cardOwners,
+  chatPartners,
+  giveableCards,
+  matchPlayer,
+  rankTrades,
+  tradeCandidates,
+  tradeLink,
+} from './trades.js';
 
 const DETAIL_TTL = 5 * 60_000;
 
@@ -374,15 +384,13 @@ export async function runSell(api, settings, { now = Date.now, progress = () => 
 }
 
 /**
- * Échanges : les joueurs qui ont écrit dans le chat du label, ce qu'ils cherchent parmi mes cartes
- * et ce qu'ils ont de ma liste de souhaits. Pour chacun, l'échange le plus intéressant et équilibré,
- * avec le lien qui ouvre « Nouvel échange » déjà rempli sur le site.
+ * Échanges : les joueurs du chat du label, du mur WAX FM et ceux qui possèdent des cartes de ma liste de souhaits
+ * (selon les sources choisies). Pour chacun, ce qu'il cherche parmi mes cartes et ce qu'il a de ma liste de souhaits,
+ * l'échange le plus intéressant et équilibré, et le lien qui ouvre « Nouvel échange » déjà rempli sur le site.
  */
 export async function runTrades(api, settings, { now = Date.now, progress = () => {} } = {}) {
-  progress('Lecture du chat du label…');
-  const chat = await api.get('/api/labels/chat?after=0', { ttlMs: 30_000 });
-  if (!chat?.label) throw new Error('Tu n’as pas encore de label : rejoins-en un pour lire son chat.');
-  const partners = chatPartners(chat.messages).slice(0, settings.maxTradeProfiles);
+  const use = { chat: settings.tradeFromChat !== false, wall: settings.tradeFromWall !== false, owners: settings.tradeFromOwners !== false };
+  if (!use.chat && !use.wall && !use.owners) throw new Error('Choisis au moins une source de joueurs : chat du label, mur WAX FM ou possesseurs de tes souhaits.');
 
   progress('Lecture de ta collection et de ta liste de souhaits…');
   const game = await api.get('/api/game');
@@ -413,11 +421,51 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
   const wishTracks = new Map(wishes.filter((w) => w?.track?.id).map((w) => [String(w.track.id), w.track]));
   const myWishIds = [...wishTracks.keys()];
 
+  // Sources de joueurs.
+  let chat = [];
+  let label = null;
+  if (use.chat) {
+    progress('Lecture du chat du label…');
+    const data = await api.get('/api/labels/chat?after=0', { ttlMs: 30_000 });
+    label = data?.label ?? null;
+    if (label) chat = chatPartners(data.messages);
+  }
+  let wallPosts = [];
+  if (use.wall) {
+    progress('Lecture du mur WAX FM…');
+    try {
+      wallPosts = (await api.get('/api/wall', { ttlMs: 30_000 }))?.posts ?? [];
+    } catch (e) {
+      if (e?.code === 'ABORTED') throw e;
+    }
+  }
+  const owners = new Map();
+  if (use.owners) {
+    const ids = myWishIds.slice(0, TRADE_MAX_WISH_CARDS);
+    for (const [i, id] of ids.entries()) {
+      progress(`Possesseurs de tes souhaits : ${wishTracks.get(id)?.title ?? id} (${i + 1}/${ids.length})…`);
+      try {
+        owners.set(id, cardOwners(await api.get(`/api/cards/${id}`, { ttlMs: DETAIL_TTL })));
+      } catch (e) {
+        if (e?.code === 'ABORTED') throw e;
+      }
+    }
+  }
+  const all = tradeCandidates({
+    chat,
+    wallPosts,
+    owners,
+    giveable: new Set(giveable.keys()),
+    wishes: new Set(myWishIds),
+    me: game?.account ?? '',
+  });
+  const partners = all.slice(0, settings.maxTradeProfiles);
+
   const matches = [];
   const oneWay = { theyWant: 0, theyHave: 0 };
   let notFound = 0;
   for (const [i, p] of partners.entries()) {
-    progress(`Profils du chat : ${p.who} (${i + 1}/${partners.length})…`);
+    progress(`Profils : ${p.who} (${i + 1}/${partners.length})…`);
     let player;
     try {
       player = await api.get(`/api/players/${encodeURIComponent(p.who)}`, { ttlMs: 60_000 });
@@ -455,6 +503,7 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     if (!deal) continue;
     trades.push({
       who: m.player.username,
+      sources: m.partner.sources,
       lastAt: m.partner.lastAt,
       lastText: m.partner.lastText,
       theyWant: m.give.length,
@@ -468,11 +517,15 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     });
   }
 
+  const count = (src) => all.filter((c) => c.sources.includes(src)).length;
   return {
     at: now(),
     wallet: wallet(game),
-    label: chat.label,
+    label,
+    found: all.length,
     partners: partners.length,
+    bySource: { chat: count('chat'), wall: count('wall'), owners: count('owners') },
+    noLabel: use.chat && !label,
     notFound,
     giveable: giveable.size,
     wishes: myWishIds.length,
@@ -482,6 +535,9 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
       tradeLikedArtists: Boolean(settings.tradeLikedArtists),
       tradeLikedSongs: Boolean(settings.tradeLikedSongs),
       tradeLastCopies: Boolean(settings.tradeLastCopies),
+      tradeFromChat: use.chat,
+      tradeFromWall: use.wall,
+      tradeFromOwners: use.owners,
     },
   };
 }
