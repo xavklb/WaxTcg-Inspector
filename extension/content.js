@@ -19,6 +19,7 @@
     /^\/api\/wishes$/,
     /^\/api\/artists\/likes$/,
     /^\/api\/trades$/,
+    /^\/api\/artists\/[A-Za-z0-9_-]+$/,
   ];
   // Lien du site qui ouvre « Nouvel échange » déjà rempli (voir lib/trades.js).
   const TRADE_LINK = /^#echange\/[^/]+\/(?:\d+(?:,\d+)*|-)\/(?:\d+(?:,\d+)*|-)$/;

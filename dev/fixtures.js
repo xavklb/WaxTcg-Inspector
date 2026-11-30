@@ -438,6 +438,15 @@ const OWNERS = {
   7303: [copyOf(41, 'Nadia'), copyOf(42, 'Zoe')],
 };
 const ARTIST_LIKES = { ids: [artistIdOf('Saphir')] };
+// Discographie de l'artiste liké (/api/artists/{id}) : deux titres que je n'ai pas, et un que j'ai (7001).
+addSpec({ id: 7400, rarity: 'or', title: 'Pluie d’or', artist: 'Saphir', quote: 800, best: null, recent: 1 });
+addSpec({ id: 7401, rarity: 'hit', title: 'Sable', artist: 'Saphir', quote: 220, best: null, recent: 1 });
+function artistSheet(id) {
+  const name = ARTISTS[Number(id) - 100];
+  if (!name) return null;
+  const tracks = ['7001', '7400', '7401'].map(trackOf).filter((t) => t.artist === name);
+  return { artist: { id, name }, albums: [{ album: { id: '1', title: 'Album démo' }, trackIds: tracks.map((t) => t.id) }], tracks };
+}
 // Mes échanges sur le site : un en cours avec Kenzo (il n'est pas reproposé), un refusé par Lina_92.
 const TRADES = {
   trades: [
@@ -463,6 +472,8 @@ export function respond(path) {
   if (p === '/api/wishes') return WISHES;
   if (p === '/api/trades') return TRADES;
   if (p === '/api/artists/likes') return ARTIST_LIKES;
+  const sheet = p.match(/^\/api\/artists\/(\d+)$/);
+  if (sheet) return artistSheet(sheet[1]);
   const pl = p.match(/^\/api\/players\/([^/]+)$/);
   if (pl) return PLAYERS[decodeURIComponent(pl[1])] ?? null;
   if (p === '/api/market') return marketList(url.searchParams);

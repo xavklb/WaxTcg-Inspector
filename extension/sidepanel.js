@@ -3,6 +3,7 @@ import { runAuctions, runBuy, runDeck, runSell, runSnep, runTrades } from './lib
 import { strengths } from './lib/deck.js';
 import { parseWallet } from './lib/wallet.js';
 import { PREFILL_HOURS, buildPrefill, prefillPlan } from './lib/prefill.js';
+import { findLikedWishes } from './lib/wishes.js';
 import {
   ANNOUNCE_PLACEHOLDERS,
   CHAT_MAX_LENGTH,
@@ -30,6 +31,7 @@ const state = {
   requests: 0,
   prefill: { busy: false, message: null, error: null },
   tradeOpen: null,
+  wishSync: { busy: false, message: null, error: null },
 };
 
 // ------------------------------------------------------------------ stockage
@@ -851,7 +853,114 @@ function tradeGroups(trades) {
 const tradeOptions = () => [
   likedOptions(TRADE_SOURCES, 'Où chercher des joueurs', 'Chercher dans :'),
   likedOptions(TRADE_OPTIONS, 'Cartes à me proposer dans les échanges'),
+  wishPanel(),
 ];
+
+// ------------------------------------------------------------------ Liste de souhaits
+
+let wishStop = false;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Ajoute à ma liste de souhaits les cartes de mes artistes likés que je n'ai pas (au plus `wishAddMax` par passage),
+ * avec le bouton « Me prévenir si en vente » de leur fiche, sur le site. S'arrête à la vérification « Es-tu humain ? ».
+ */
+async function syncLikedWishes(report) {
+  wishStop = false;
+  const found = await findLikedWishes(api, {
+    progress: report,
+    sheetCache: { get: () => store.get('artistSheets'), set: (v) => store.set('artistSheets', v) },
+  });
+  const todo = found.missing.slice(0, state.settings.wishAddMax);
+  const out = { liked: found.liked, missing: found.missing.length, added: 0, done: 0, humanCheck: false, errors: [] };
+  if (!todo.length) return out;
+  await api.showWaxTab();
+  try {
+    for (const [i, t] of todo.entries()) {
+      if (wishStop) break;
+      report(`Liste de souhaits : ${t.title} (${i + 1}/${todo.length})…`);
+      const r = await api.wishCard(t.id);
+      if (r.humanCheck) {
+        out.humanCheck = true;
+        break;
+      }
+      out.done += 1;
+      if (r.added) out.added += 1;
+      if (!r.ok) out.errors.push(`${t.title} : ${r.error}`);
+      if (i < todo.length - 1) await sleep(2000 + Math.random() * 2000); // rythme d'un humain, pas d'un robot
+    }
+  } finally {
+    if (!out.humanCheck) await api.showWaxTab({ close: true });
+    api.forget('/api/wishes');
+  }
+  return out;
+}
+
+function wishSummary(r) {
+  if (!r.liked) return 'Tu n’as pas encore d’artiste liké.';
+  const left = r.missing - r.done;
+  return [
+    r.missing ? `${r.added} carte${plural(r.added, '', 's')} ajoutée${plural(r.added, '', 's')} à ta liste de souhaits.` : 'Toutes les cartes de tes artistes likés sont déjà dans ton classeur ou ta liste de souhaits.',
+    left > 0 ? `Encore ${left} à ajouter : relance pour continuer.` : '',
+    r.humanCheck ? 'Le site demande « Es-tu humain ? » : réponds-y dans l’onglet WAX, puis relance.' : '',
+    r.errors.length ? `${r.errors.length} refusée${plural(r.errors.length, '', 's')} : ${r.errors.slice(0, 2).join(' · ')}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+function wishPanel() {
+  const w = state.wishSync;
+  const run = async () => {
+    state.wishSync = { busy: true, message: 'Recherche des cartes de tes artistes likés…', error: null };
+    render();
+    try {
+      api.reset();
+      const r = await syncLikedWishes((text) => {
+        state.wishSync = { ...state.wishSync, message: text };
+        render();
+      });
+      state.wishSync = { busy: false, message: wishSummary(r), error: null };
+    } catch (e) {
+      state.wishSync = { busy: false, message: null, error: e?.message ?? String(e) };
+    }
+    render();
+  };
+  return h(
+    'div',
+    { class: 'wish-sync' },
+    h('span', { class: 'muted' }, 'Liste de souhaits :'),
+    h(
+      'div',
+      { class: 'wish-actions' },
+      w.busy
+        ? h('button', { class: 'btn small', onclick: () => (wishStop = true) }, 'Arrêter')
+        : h(
+            'button',
+            {
+              class: 'btn small',
+              disabled: Boolean(state.running),
+              title: `Ajoute les cartes de tes artistes likés que tu n’as pas (${state.settings.wishAddMax} au plus par passage), avec le bouton « Me prévenir si en vente » de leur fiche sur WAX.`,
+              onclick: run,
+            },
+            'Ajouter les cartes de mes artistes likés',
+          ),
+    ),
+    likedOptions(
+      [
+        {
+          key: 'autoWishLiked',
+          short: 'avant chaque analyse des échanges',
+          hint: 'Ajoute d’abord à ta liste de souhaits les cartes de tes artistes likés que tu n’as pas, puis cherche les échanges.',
+        },
+      ],
+      'Ajout automatique à ma liste de souhaits',
+      'Le faire automatiquement :',
+    ),
+    w.message ? h('p', { class: 'note' }, w.message) : null,
+    w.error ? h('p', { class: 'error' }, w.error) : null,
+  );
+}
 
 function tradeLine(c, liked = false) {
   return h(
@@ -1074,6 +1183,7 @@ const FIELDS = [
     hint: 'Entre-temps, les analyses suivantes lisent d’autres joueurs',
     step: 1,
   },
+  { key: 'wishAddMax', label: 'Souhaits : cartes ajoutées par passage', hint: 'Une fiche ouverte par carte, 2 à 4 s chacune', step: 5 },
   { key: 'tradeOwnersMinWishes', label: 'Échanges : possesseurs avec au moins … de mes souhaits', step: 1 },
   { key: 'tradeOwnersMaxPerCard', label: 'Échanges : ignorer une carte souhaitée au-delà de … possesseurs', hint: 'Une carte très courante noie les autres', step: 50 },
 ];
@@ -1245,7 +1355,7 @@ function runView(tab) {
       'div',
       { class: 'actions' },
       running
-        ? h('button', { class: 'btn', onclick: () => api.abort() }, 'Arrêter')
+        ? h('button', { class: 'btn', onclick: () => ((wishStop = true), api.abort()) }, 'Arrêter')
         : h('button', { class: 'btn primary', disabled: Boolean(state.running), onclick: () => start(tab) }, 'Analyser'),
       h('span', { class: 'progress', id: 'progress' }, running ? state.progress : res ? `Analyse ${ago(res.at)}` : ''),
     ),
@@ -1325,16 +1435,26 @@ async function start(tab) {
   api.reset();
   api.delayMs = state.settings.delayMs;
   render();
+  const progress = (msg) => {
+    state.progress = msg;
+    const el = document.getElementById('progress');
+    if (el) el.textContent = msg;
+  };
   try {
+    // Échanges : d'abord compléter ma liste de souhaits avec les cartes de mes artistes likés, si je l'ai choisi.
+    if (tab === 'trades' && state.settings.autoWishLiked) {
+      try {
+        state.wishSync = { busy: false, message: wishSummary(await syncLikedWishes(progress)), error: null };
+      } catch (e) {
+        if (e?.code === 'ABORTED') throw e;
+        state.wishSync = { busy: false, message: null, error: e?.message ?? String(e) };
+      }
+    }
     const res = await VIEWS[tab].run(api, state.settings, {
       fansCache: { get: () => store.get('artistFans'), set: (entry) => store.set('artistFans', entry) },
       tradeMemory: { get: () => store.get('tradeMemory'), set: (memory) => store.set('tradeMemory', memory) },
       fetchText: fetchSnepText,
-      progress: (msg) => {
-        state.progress = msg;
-        const el = document.getElementById('progress');
-        if (el) el.textContent = msg;
-      },
+      progress,
     });
     state.results[tab] = res;
     await store.set('results', state.results);
