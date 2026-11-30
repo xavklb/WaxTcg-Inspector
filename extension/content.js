@@ -1,7 +1,7 @@
 // WAX Inspector : pont en lecture seule entre le panneau latéral et l'API de waxtcg.com.
 //
 // Seules des requêtes GET vers une liste fermée de routes de consultation passent.
-// Ce script ne peut donc ni acheter, ni vendre, ni enchérir, ni ouvrir de booster (la vente groupée est préparée par prefill.js).
+// Ce script ne peut donc ni acheter, ni vendre, ni enchérir, ni ouvrir de booster. Il peut ouvrir « Nouvel échange » prérempli, jamais l'envoyer.
 (() => {
   const ALLOWED = [
     /^\/api\/game$/,
@@ -14,7 +14,13 @@
     /^\/api\/market\?[A-Za-z0-9=&%._-]*$/,
     /^\/api\/market\/\d+$/,
     /^\/api\/cards\/\d+$/,
+    /^\/api\/labels\/chat\?after=\d+$/,
+    /^\/api\/players\/[A-Za-z0-9%._~!*'()-]+$/,
+    /^\/api\/wishes$/,
+    /^\/api\/artists\/likes$/,
   ];
+  // Lien du site qui ouvre « Nouvel échange » déjà rempli (voir lib/trades.js).
+  const TRADE_LINK = /^#echange\/[^/]+\/(?:\d+(?:,\d+)*|-)\/(?:\d+(?:,\d+)*|-)$/;
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (!msg || typeof msg !== 'object') return false;
@@ -46,6 +52,20 @@
 
     if (msg.type === 'wax-inspector:wallet?') {
       sendResponse(readWallet());
+      return false;
+    }
+
+    // Le site ne lit ce lien qu'au chargement de la page : on l'écrit dans l'adresse puis on recharge.
+    // La proposition n'est jamais envoyée : le joueur clique lui-même sur « Envoyer la proposition ».
+    if (msg.type === 'wax-inspector:open-trade') {
+      const link = String(msg.link ?? '');
+      if (!TRADE_LINK.test(link)) {
+        sendResponse({ ok: false, error: 'Lien d’échange invalide.' });
+        return false;
+      }
+      sendResponse({ ok: true });
+      history.replaceState(null, '', `${location.pathname}${location.search}${link}`);
+      setTimeout(() => location.reload(), 50);
       return false;
     }
 

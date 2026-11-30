@@ -384,6 +384,49 @@ function detail(id) {
 }
 
 /** Réponse de démonstration pour un chemin d'API, ou null si la route est inconnue. */
+// ---------------------------------------------------------------- Échanges : chat du label, profils, souhaits
+
+addSpec({ id: 7300, rarity: 'or', title: 'Bleu cobalt', artist: 'Vega', quote: 900, best: 950, sellers: 2, recent: 4 });
+addSpec({ id: 7301, rarity: 'hit', title: 'Antenne', artist: 'Kalia', quote: 260, best: 280, sellers: 2, recent: 5 });
+addSpec({ id: 7302, rarity: 'single', title: 'Petit matin', artist: 'Nova', quote: 80, best: null, recent: 2 });
+addSpec({ id: 7303, rarity: 'platine', title: 'Grand large', artist: 'Mistral', quote: 3000, best: 3100, sellers: 1, recent: 2 });
+const trackOf = (id) => SPECS.get(String(id)).track;
+
+const WISHES = {
+  wishes: [7300, 7301, 7302, 7303].map((id) => ({ track: trackOf(id), owned: 0, listings: 1, cheapest: null })),
+};
+
+const chatMessage = (id, who, minutesAgo, text, mine = false) => ({ id, who, avatar: null, text, at: NOW - minutesAgo * MIN, mine });
+const CHAT = {
+  label: 'bleu',
+  messages: [
+    chatMessage(501, 'Prod', 50, 'Qui a Gravité ?'),
+    chatMessage(502, 'Nadia', 40, 'Je garde tout'),
+    chatMessage(503, 'Kenzo', 30, 'Je cherche Face B'),
+    chatMessage(504, 'Moi', 25, 'Salut', true),
+    chatMessage(505, 'Fantome', 20, 'Compte supprimé ?'),
+    chatMessage(506, 'Lina_92', 10, 'Échange Bleu cobalt contre Carrousel ?'),
+    chatMessage(507, 'Kenzo', 5, 'Toujours dispo'),
+  ],
+};
+
+const player = (username, wishes, cards) => ({
+  username,
+  wishes: wishes.map(String),
+  cards: Object.fromEntries(cards.map((id) => [String(id), 1])),
+  copies: Object.fromEntries(cards.map((id, i) => [String(id), [[400 + i, null]]])),
+  tracks: [...new Set([...wishes, ...cards])].map(trackOf),
+  artists: [],
+  owned: [],
+});
+const PLAYERS = {
+  Lina_92: player('Lina_92', [7003, 7004, 7005], [7300, 7301]),
+  Kenzo: player('Kenzo', [7004], [7302]),
+  Prod: player('Prod', [7000], []),
+  Nadia: player('Nadia', [], [7303]),
+};
+const ARTIST_LIKES = { ids: [artistIdOf('Saphir')] };
+
 export function respond(path) {
   const url = new URL(path, 'https://waxtcg.com');
   const p = url.pathname;
@@ -396,6 +439,11 @@ export function respond(path) {
   if (p === '/api/search') return searchTracks(url.searchParams.get('q') ?? '');
   const card = p.match(/^\/api\/cards\/(\d+)$/);
   if (card) return cardInfo(card[1]);
+  if (p === '/api/labels/chat') return CHAT;
+  if (p === '/api/wishes') return WISHES;
+  if (p === '/api/artists/likes') return ARTIST_LIKES;
+  const pl = p.match(/^\/api\/players\/([^/]+)$/);
+  if (pl) return PLAYERS[decodeURIComponent(pl[1])] ?? null;
   if (p === '/api/market') return marketList(url.searchParams);
   const m = p.match(/^\/api\/market\/(\d+)$/);
   if (m) return detail(m[1]);

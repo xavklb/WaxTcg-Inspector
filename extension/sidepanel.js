@@ -1,5 +1,5 @@
 import { WaxApi } from './lib/api.js';
-import { runAuctions, runBuy, runDeck, runSell, runSnep } from './lib/runs.js';
+import { runAuctions, runBuy, runDeck, runSell, runSnep, runTrades } from './lib/runs.js';
 import { strengths } from './lib/deck.js';
 import { parseWallet } from './lib/wallet.js';
 import { PREFILL_HOURS, buildPrefill, prefillPlan } from './lib/prefill.js';
@@ -29,6 +29,7 @@ const state = {
   error: null,
   requests: 0,
   prefill: { busy: false, message: null, error: null },
+  tradeOpen: null,
 };
 
 // ------------------------------------------------------------------ stockage
@@ -302,12 +303,13 @@ const LIKED_OPTIONS = [
   },
 ];
 
-function sellOptions() {
+/** Cases à cocher « Me proposer aussi : … », enregistrées dans les réglages. */
+function likedOptions(options, ariaLabel) {
   return h(
     'div',
-    { class: 'options', role: 'group', 'aria-label': 'Cartes à me proposer à la vente' },
+    { class: 'options', role: 'group', 'aria-label': ariaLabel },
     h('span', { class: 'muted' }, 'Me proposer aussi :'),
-    LIKED_OPTIONS.map((o) => {
+    options.map((o) => {
       const id = `opt-${o.key}`;
       return h(
         'label',
@@ -328,6 +330,8 @@ function sellOptions() {
     }),
   );
 }
+
+const sellOptions = () => likedOptions(LIKED_OPTIONS, 'Cartes à me proposer à la vente');
 
 /** Cartes que mes réglages ne veulent pas voir proposées (y compris celles écartées avant l'analyse). */
 function likedNote(res) {
@@ -797,6 +801,123 @@ function renderSnep(res) {
   ];
 }
 
+// ------------------------------------------------------------------ Échanges
+
+const TRADE_OPTIONS = [
+  {
+    key: 'tradeLikedArtists',
+    short: 'mes artistes likés ♥ et protégés 🛡',
+    hint: 'Décoché : aucun titre de tes artistes likés ou protégés n’est proposé dans un échange.',
+  },
+  {
+    key: 'tradeLikedSongs',
+    short: 'mes sons en coup de cœur ❤',
+    hint: 'Décoché : aucun titre où tu as un coup de cœur n’est proposé. Coché : un doublon sans cœur peut l’être, jamais le numéro en cœur.',
+  },
+];
+
+const tradeOptions = () => likedOptions(TRADE_OPTIONS, 'Cartes à me proposer dans les échanges');
+
+function tradeLine(c, liked = false) {
+  return h(
+    'li',
+    null,
+    h('span', { class: 'chip', style: { '--rc': RARITY[c.track.rarity]?.color ?? '#888' } }, RARITY[c.track.rarity]?.label ?? '?'),
+    h('span', { class: 'trade-title' }, c.track.title, h('span', { class: 'artist' }, ` · ${c.track.artist ?? ''}`)),
+    liked && c.likedArtist ? h('span', { title: 'Artiste liké ou protégé' }, ' ♥') : null,
+    liked && c.likedSong ? h('span', { title: 'Titre avec un coup de cœur (le numéro en cœur reste chez toi)' }, ' ❤') : null,
+    h('span', { class: 'num muted' }, notes(c.value)),
+  );
+}
+
+async function openTrade(t) {
+  state.tradeOpen = { who: t.who, error: null };
+  render();
+  try {
+    await api.openTrade(t.link);
+  } catch (e) {
+    state.tradeOpen = { who: t.who, error: e?.message ?? String(e) };
+    render();
+  }
+}
+
+function tradeCard(t, rank) {
+  const d = t.deal;
+  const balance = d.fair
+    ? badge('Équilibré', 'good')
+    : badge(d.gap > 0 ? `Tu reçois ${notes(d.gap)} de plus` : `Tu donnes ${notes(-d.gap)} de plus`, 'warn');
+  const opened = state.tradeOpen?.who === t.who;
+  return h(
+    'article',
+    { class: 'card trade' },
+    h(
+      'header',
+      { class: 'card-head' },
+      h('span', { class: `rank num${rank <= 3 ? ' top' : ''}` }, rank),
+      h('div', { class: 'titles' }, h('strong', null, t.who), h('span', { class: 'artist' }, t.lastAt ? `a écrit ${ago(t.lastAt)}` : '')),
+      h(
+        'button',
+        { class: 'btn primary small', title: 'Ouvre « Nouvel échange » déjà rempli sur WAX. Tu l’envoies toi-même.', onclick: () => openTrade(t) },
+        'Préparer l’échange',
+      ),
+    ),
+    h('div', { class: 'meta' }, [
+      balance,
+      badge(`il cherche ${t.theyWant} de tes doublons`),
+      badge(`il a ${t.theyHave} de tes souhaits`),
+    ]),
+    h('div', { class: 'trade-side' }, h('span', { class: 'k' }, `Tu donnes · ${notes(d.giveValue)}`), h('ul', null, d.give.map((c) => tradeLine(c, true)))),
+    h('div', { class: 'trade-side' }, h('span', { class: 'k' }, `Tu reçois · ${notes(d.wantValue)}`), h('ul', null, d.want.map((c) => tradeLine(c)))),
+    t.lastText ? h('p', { class: 'note' }, `Dernier message : « ${t.lastText.slice(0, 140)} »`) : null,
+    opened && state.tradeOpen.error ? h('p', { class: 'error' }, state.tradeOpen.error) : null,
+    opened && !state.tradeOpen.error
+      ? h('p', { class: 'lead' }, 'Échange prêt sur WAX : vérifie-le, ajoute des Mélodies si besoin, puis clique sur « Envoyer la proposition ».')
+      : null,
+  );
+}
+
+function renderTrades(res) {
+  const s = state.settings;
+  const rerun =
+    res.options && (res.options.tradeLikedArtists !== s.tradeLikedArtists || res.options.tradeLikedSongs !== s.tradeLikedSongs);
+  return [
+    h('p', { class: 'summary num' }, [
+      `${res.partners} joueur${plural(res.partners, '', 's')} du chat`,
+      `${res.giveable} doublon${plural(res.giveable, '', 's')} échangeable${plural(res.giveable, '', 's')}`,
+      `${res.wishes} souhait${plural(res.wishes, '', 's')}`,
+    ].map((t) => h('span', null, t))),
+    rerun ? h('p', { class: 'lead' }, 'Relance l’analyse pour appliquer tes nouveaux choix.') : null,
+    h('h2', { class: 'section' }, `Échanges possibles (${res.trades.length})`),
+    res.trades.length
+      ? h(
+          'p',
+          { class: 'lead' },
+          'Chacun cherche certains de tes doublons et a des cartes de ta liste de souhaits. « Préparer l’échange » ouvre « Nouvel échange » déjà rempli sur WAX (la page se recharge) : tu vérifies et tu l’envoies toi-même. Valeurs à la cote.',
+        )
+      : h(
+          'p',
+          { class: 'empty' },
+          !res.wishes
+            ? 'Ta liste de souhaits est vide : ajoute des cartes (« Me prévenir si en vente » sur leur fiche) pour trouver des échanges.'
+            : 'Personne dans le chat ne cherche tes doublons tout en ayant une carte de ta liste de souhaits.',
+        ),
+    res.trades.map((t, i) => tradeCard(t, i + 1)),
+    res.oneWay.theyWant || res.oneWay.theyHave || res.notFound
+      ? h(
+          'p',
+          { class: 'note' },
+          [
+            res.oneWay.theyWant ? `${res.oneWay.theyWant} joueur${plural(res.oneWay.theyWant, '', 's')} cherche${plural(res.oneWay.theyWant, '', 'nt')} tes doublons sans avoir tes souhaits.` : '',
+            res.oneWay.theyHave ? `${res.oneWay.theyHave} joueur${plural(res.oneWay.theyHave, '', 's')} ${plural(res.oneWay.theyHave, 'a', 'ont')} tes souhaits sans chercher tes doublons.` : '',
+            res.notFound ? `${res.notFound} profil${plural(res.notFound, '', 's')} introuvable${plural(res.notFound, '', 's')}.` : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+        )
+      : null,
+  ];
+}
+
 const VIEWS = {
   buy: {
     label: 'Acheter',
@@ -817,6 +938,14 @@ const VIEWS = {
     controls: sellOptions,
     run: runSell,
     render: renderSell,
+  },
+  trades: {
+    label: 'Échanges',
+    intro:
+      'Les joueurs qui écrivent dans le chat de ton label, qui cherchent tes doublons et ont des cartes de ta liste de souhaits. Pour chacun, l’échange équilibré où tu reçois le plus (5 cartes au plus de chaque côté).',
+    controls: tradeOptions,
+    run: runTrades,
+    render: renderTrades,
   },
   deck: {
     label: 'Deck',
@@ -841,6 +970,7 @@ const FIELDS = [
   { key: 'delayMs', label: 'Pause entre deux requêtes (ms)', hint: `${MIN_DELAY_MS} ms au moins`, step: 100 },
   { key: 'hypeRatio', label: 'Seuil « hype » (× cote de base de la rareté)', step: 0.5 },
   { key: 'auctionHorizonMin', label: 'Enchères qui finissent dans (minutes)', step: 5 },
+  { key: 'maxTradeProfiles', label: 'Échanges : joueurs du chat lus', hint: '1 requête par joueur, 60 au plus', step: 1 },
 ];
 
 function settingsView() {

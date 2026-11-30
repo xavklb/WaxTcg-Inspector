@@ -102,14 +102,14 @@ button {
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   margin-top: 12px;
 }
 
 .tab {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 6px 6px;
+  flex: 0 0 auto;
+  padding: 6px 10px;
   border: 0;
   border-radius: 999px;
   background: var(--surface-2);
@@ -118,8 +118,6 @@ button {
   font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .tab:hover {
@@ -579,4 +577,41 @@ details.rejected .card {
 
 .prefill .note {
   margin-top: 6px;
+}
+
+/* Échanges */
+.trade-side {
+  margin-top: 8px;
+}
+
+.trade-side .k {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.trade-side ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.trade-side li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.trade-side .trade-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trade-side .artist {
+  color: var(--muted);
 }
