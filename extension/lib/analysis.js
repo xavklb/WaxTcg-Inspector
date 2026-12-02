@@ -68,6 +68,23 @@ export function otherListings(listings) {
 }
 
 /**
+ * Pour que la carte parte, son prix ne dépasse pas ce que les acheteurs ont payé ces derniers jours
+ * (médiane des 5 dernières ventes, ou la cote sans vente) :
+ * - normal : au plus le prix des dernières ventes ;
+ * - wanted : une carte demandée que personne d'autre ne vend et qui s'est vendue cette semaine, au plus +15 % ;
+ * - tooHigh : au-delà de +15 %, une annonce est « trop chère ».
+ */
+export const SELL_CEILING = Object.freeze({ normal: 1, wanted: 1.15, tooHigh: 1.15 });
+
+/** Prix maximum conseillé pour qu'une carte se vende, dans la fourchette autorisée. */
+export function sellCeiling({ stats, quote = 0, range = null, wanted = false, noSeller = false }) {
+  const ref = stats?.recentMedian ?? quote ?? 0;
+  const k = wanted && noSeller && (stats?.count7d ?? 0) > 0 ? SELL_CEILING.wanted : SELL_CEILING.normal;
+  const r = range ?? { min: 1, max: Number.MAX_SAFE_INTEGER };
+  return clamp(Math.round(ref * k), r.min, r.max);
+}
+
+/**
  * Prix de revente réaliste : médiane des dernières ventes (ou la cote s'il n'y en a pas),
  * juste sous le concurrent le moins cher, dans la fourchette autorisée.
  */
@@ -199,12 +216,17 @@ export function reviewListing(listing, detail, track, now) {
   const range = detail?.range ?? allowedRange(quote, track?.rarity);
   const cheapestOther = others[0]?.price ?? null;
   const fair = stats.recentMedian ?? quote;
+  const ceiling = sellCeiling({ stats, quote, range });
   let status = 'ok';
   let suggested = listing.price;
 
   if (cheapestOther != null && cheapestOther < listing.price) {
     status = 'undercut';
-    suggested = clamp(cheapestOther - 1, range.min, range.max);
+    suggested = clamp(Math.min(cheapestOther - 1, ceiling), range.min, range.max);
+  } else if (fair > 0 && listing.price > fair * SELL_CEILING.tooHigh && ceiling < listing.price) {
+    // La moins chère, mais bien au-dessus de ce que les acheteurs paient : elle risque de ne pas partir.
+    status = 'high';
+    suggested = ceiling;
   } else if (fair > 0 && listing.price < fair * 0.9) {
     const target = cheapestOther != null ? Math.min(fair, cheapestOther - 1) : fair;
     const up = clamp(Math.round(target), range.min, range.max);
@@ -448,12 +470,12 @@ export function preScore(cand) {
 }
 
 /**
- * Prime sur la cote quand personne d'autre n'en vend : ×2 (maximum autorisé) au-delà de 100 souhaits,
- * ×1,5 si plusieurs joueurs la cherchent ou si elle est souhaitée, ×1,25 sinon.
+ * Prime sur le prix des dernières ventes quand personne d'autre n'en vend et qu'elle s'est vendue cette semaine :
+ * +15 % au-delà de 100 souhaits ou si plusieurs joueurs la cherchent, +5 % sinon. Assez pour en profiter,
+ * pas assez pour décourager l'acheteur (le Marché affiche l'écart à la cote).
  */
 export function demandPremium({ wishes = 0, requests = 0 } = {}) {
-  if (wishes >= WISHES_HOT) return MARKET.above;
-  return requests >= 2 || wishes > 0 ? 1.5 : 1.25;
+  return wishes >= WISHES_HOT || requests >= 2 ? SELL_CEILING.wanted : 1.05;
 }
 
 /**
@@ -477,11 +499,11 @@ export function saleChance({ perDay = 0, ahead = 0, wanted = false, noSeller = f
 /**
  * Prix conseillé, chances de vente et priorité d'une carte de ma collection, avec la fiche du titre (/api/market/{id}).
  *
- * Prix conseillé (`price`) :
- * - personne d'autre n'en vend : prime de demande sur la cote si elle est demandée (demandPremium),
- *   sinon le prix des dernières ventes ;
+ * Prix conseillé (`price`), pour que la carte parte :
+ * - personne d'autre n'en vend : le prix des dernières ventes, avec une petite prime si elle est demandée
+ *   et s'est vendue cette semaine (demandPremium, +15 % au plus) ;
  * - sinon juste sous le moins cher des autres vendeurs, sans dépasser le prix des dernières ventes
- *   si elle n'est pas demandée.
+ *   (si les autres vendeurs sont trop chers, on ne les suit pas).
  * `fairPrice` : le prix des dernières ventes (médiane des 5 dernières, ou la cote).
  *
  * Priorité (`score`, en ♫) = gain × chances de vendre sous 3 jours, puis :
@@ -499,13 +521,15 @@ export function evaluateSale(cand, detail, now) {
   const wanted = cand.wanted ?? ((cand.wishes ?? 0) > 0 || (cand.requests ?? 0) > 0);
   const recycle = recycleOf(cand.track);
 
+  const noSeller = cheapestOther == null;
+  const ceiling = sellCeiling({ stats, quote, range, wanted, noSeller });
   let premium = null;
   let price;
-  if (cheapestOther == null) {
-    premium = wanted ? demandPremium(cand) : null;
-    price = premium ? clamp(Math.round(Math.max(fairPrice, quote) * premium), range.min, range.max) : fairPrice;
+  if (noSeller) {
+    premium = wanted && stats.count7d > 0 ? demandPremium(cand) : null;
+    price = premium ? Math.min(ceiling, clamp(Math.round(fairPrice * premium), range.min, range.max)) : fairPrice;
   } else {
-    price = clamp(wanted ? cheapestOther - 1 : Math.min(fairPrice, cheapestOther - 1), range.min, range.max);
+    price = clamp(Math.min(cheapestOther - 1, ceiling), range.min, range.max);
   }
   const net = netAfterTax(price);
   const ahead = listings.filter((l) => l.price <= price).length;

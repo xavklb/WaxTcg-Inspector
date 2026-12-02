@@ -11,11 +11,14 @@ const sale = (id, o = {}) => ({
   verdict: 'sell',
   cheapestOther: 600,
   listedByMe: 0,
+  stats: { recentMedian: 700, count7d: 3 },
   ...o,
 });
-const detail = (listings, o = {}) => ({ quote: 500, range: { min: 375, max: 1000 }, listings, ...o });
+// Ventes récentes autour de 700 ♫.
+const history = [1, 2, 3].map((h) => ({ at: Date.now() - h * 3_600_000, price: 700 }));
+const detail = (listings, o = {}) => ({ quote: 500, range: { min: 375, max: 1000 }, listings, history, ...o });
 
-test('prix : 1 ♫ sous l’annonce la moins chère, même au-dessus du prix conseillé', () => {
+test('prix : 1 ♫ sous l’annonce la moins chère', () => {
   const fp = frontPrice(sale(1));
   assert.equal(fp.price, 599);
   assert.equal(fp.front, true);
@@ -34,6 +37,14 @@ test('prix : jamais sous le minimum autorisé, et signalé', () => {
   assert.equal(fp.price, 375);
   assert.equal(fp.front, false);
   assert.match(prefillNote(sale(1), fp), /prix minimum/);
+});
+
+test('prix : on ne suit pas des vendeurs trop chers', () => {
+  const fp = frontPrice(sale(1), detail([{ price: 1900 }]));
+  assert.equal(fp.price, 700, 'prix des dernières ventes, bien devant');
+  assert.equal(fp.capped, true);
+  assert.match(prefillNote(sale(1), fp), /trop chers/);
+  assert.equal(frontPrice(sale(1), detail([{ price: 690 }])).capped, false);
 });
 
 test('prix : personne d’autre ne la vend → prix conseillé', () => {
@@ -83,7 +94,7 @@ test('préremplissage : prix du moment, cartes devenues non rentables remplacée
   };
   const list = [sale(1), sale(2, { track: { id: 2, title: 'Titre 2', rarity: 'or' } }), sale(3, { price: 640 }), sale(4)];
   const { items, skipped } = await buildPrefill(api, list, 3);
-  assert.deepEqual(items.map((i) => [i.id, i.price]), [['1', 559], ['3', 640], ['4', 899]]);
+  assert.deepEqual(items.map((i) => [i.id, i.price]), [['1', 559], ['3', 640], ['4', 700]], 'le 4 ne suit pas le vendeur à 900');
   assert.deepEqual(skipped.map((s) => s.id), ['2']);
   assert.ok(calls.every(([, ttl]) => ttl === 30_000), 'fiches de moins de 30 s');
 });

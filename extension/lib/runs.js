@@ -321,7 +321,7 @@ export async function runSell(api, settings, { now = Date.now, progress = () => 
     const detail = await api.get(`/api/market/${l.trackId}`, { ttlMs: DETAIL_TTL });
     listings.push(reviewListing(l, detail, track, clock()));
   }
-  const rank = { undercut: 0, low: 1, ok: 2 };
+  const rank = { undercut: 0, high: 1, low: 2, ok: 3 };
   listings.sort((a, b) => rank[a.status] - rank[b.status] || a.hoursLeft - b.hoursLeft);
 
   // Un numéro déjà en vente n'est jamais proposé une seconde fois.

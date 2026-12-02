@@ -43,20 +43,23 @@ test('cartes demandées : souhaits du Marché + annonces « Cherche », hors les
   assert.deepEqual(others.map((o) => o.track.id), ['9']);
 });
 
-test('carte demandée sans vendeur : prime selon la demande', () => {
-  const detail = { quote: 1000, range: { min: 750, max: 2000 }, listings: [], history: [] };
+test('carte demandée sans vendeur : petite prime si elle s’est vendue cette semaine', () => {
+  const recent = [1, 2, 3].map((d) => ({ at: NOW - d * 3_600_000, price: 1000 }));
+  const detail = { quote: 1000, range: { min: 750, max: 2000 }, listings: [], history: recent };
   const base = { track: t(1), value: 1000, requests: 0, duplicates: 0, lastCopy: true };
   const hot = evaluateSale({ ...base, wishes: 300 }, detail, NOW);
   assert.equal(hot.verdict, 'no-seller');
-  assert.equal(hot.premium, 2);
-  assert.equal(hot.price, 2000); // maximum autorisé
-  assert.equal(hot.net, 1900);
-  assert.equal(evaluateSale({ ...base, wishes: 0, requests: 2 }, detail, NOW).price, 1500);
-  assert.equal(evaluateSale({ ...base, wishes: 20, requests: 0 }, detail, NOW).price, 1500);
-  assert.equal(evaluateSale({ ...base, wishes: 0, requests: 1 }, detail, NOW).price, 1250);
+  assert.equal(hot.premium, 1.15);
+  assert.equal(hot.price, 1150, '+15 % au plus : au-delà, l’acheteur hésite');
+  assert.equal(evaluateSale({ ...base, wishes: 0, requests: 2 }, detail, NOW).price, 1150);
+  assert.equal(evaluateSale({ ...base, wishes: 20, requests: 0 }, detail, NOW).price, 1050);
+  assert.equal(evaluateSale({ ...base, wishes: 0, requests: 1 }, detail, NOW).price, 1050);
+  const quiet = evaluateSale({ ...base, wishes: 300 }, { ...detail, history: [] }, NOW);
+  assert.equal(quiet.premium, null, 'aucune vente récente : pas de prime');
+  assert.equal(quiet.price, 1000);
 });
 
-test('carte demandée déjà en vente : juste sous le moins cher des autres', () => {
+test('carte demandée déjà en vente : sous le moins cher, sans dépasser les dernières ventes', () => {
   const detail = {
     quote: 1000,
     range: { min: 750, max: 2000 },
@@ -66,9 +69,11 @@ test('carte demandée déjà en vente : juste sous le moins cher des autres', ()
   const r = evaluateSale({ track: t(1), value: 1000, wishes: 50, requests: 1, duplicates: 0 }, detail, NOW);
   assert.equal(r.verdict, 'sell');
   assert.equal(r.wanted, true);
-  assert.equal(r.price, 1399);
+  assert.equal(r.price, 1000, 'l’autre vendeur à 1 400 est trop cher : on ne le suit pas');
   assert.equal(r.competitors, 1);
   assert.equal(r.premium, null);
+  const close = { ...detail, listings: [{ id: 1, price: 950, mine: false }] };
+  assert.equal(evaluateSale({ track: t(1), value: 1000, wishes: 50, requests: 1, duplicates: 0 }, close, NOW).price, 949);
 });
 
 test('carte demandée : jamais sous le prix plancher autorisé', () => {

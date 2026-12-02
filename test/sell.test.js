@@ -108,12 +108,12 @@ test('priorité : une carte qui ne se vend pas passe après une carte moins chè
   assert.deepEqual(rankSales([stuck, quick]).map((r) => r.value), [600, 2000]);
 });
 
-test('priorité : très demandée sans vendeur, au prix maximum, en tête', () => {
-  const hot = evaluateSale(cand({ duplicates: 0, lastCopy: true, wanted: true, wishes: 300 }), market({ history: [] }), NOW);
+test('priorité : très demandée sans vendeur, petite prime, en tête', () => {
+  const hot = evaluateSale(cand({ wanted: true, wishes: 300 }), market(), NOW);
   const plain = evaluateSale(cand(), market({ listings: [{ id: 1, price: 1100, mine: false }] }), NOW);
   assert.equal(hot.verdict, 'no-seller');
-  assert.equal(hot.price, 2000);
-  assert.equal(hot.chance, 0.9);
+  assert.equal(hot.price, 1150);
+  assert.ok(hot.chance >= 0.9);
   assert.equal(rankSales([plain, hot])[0], hot);
 });
 
@@ -162,4 +162,11 @@ test('premier tri : la valeur nette, la demande et les coups de cœur', () => {
   assert.ok(preScore(big) > preScore(fav));
   assert.ok(preScore(wanted) > preScore(small));
   assert.equal(preScore(cand({ track: t(1, 'demo'), value: 4 })), 0);
+});
+
+test('prix : on ne suit pas des vendeurs trop chers', () => {
+  const r = evaluateSale(cand(), market({ listings: [{ id: 1, price: 1900, mine: false }] }), NOW);
+  assert.equal(r.price, 1000, 'au prix des dernières ventes, bien devant l’autre vendeur');
+  const near = evaluateSale(cand(), market({ listings: [{ id: 1, price: 980, mine: false }] }), NOW);
+  assert.equal(near.price, 979);
 });

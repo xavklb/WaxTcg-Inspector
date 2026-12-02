@@ -193,12 +193,15 @@ function listingCard(r) {
     advice = r.cantBeat
       ? `Un autre vendeur est à ${notes(r.cheapestOther)}, déjà au prix plancher : impossible de passer devant. Attends ou garde-la.`
       : `Un autre vendeur est à ${notes(r.cheapestOther)}. Retire-la et remets-la à ${notes(r.suggested)} (tu toucheras ${notes(r.suggestedNet)}).`;
+    if (!r.cantBeat && r.suggested < r.cheapestOther - 1) advice += ' C’est le prix des dernières ventes : plus bas que lui, elle partira plus vite.';
+  } else if (r.status === 'high') {
+    advice = `Trop chère : les acheteurs ont payé autour de ${notes(r.stats.recentMedian ?? r.quote)} ces derniers jours, elle risque de ne pas partir. Retire-la et remets-la à ${notes(r.suggested)} (tu toucheras ${notes(r.suggestedNet)}).`;
   } else if (r.status === 'low') {
     advice = `Les dernières ventes sont autour de ${notes(r.stats.recentMedian)}. Tu peux la remettre à ${notes(r.suggested)} (tu toucheras ${notes(r.suggestedNet)}).`;
   } else {
     advice = 'Bien placée : c’est la moins chère, au niveau des ventes récentes.';
   }
-  const status = { undercut: badge('Dépassée', 'bad'), low: badge('Prix bas', 'warn'), ok: badge('OK', 'good') }[r.status];
+  const status = { undercut: badge('Dépassée', 'bad'), high: badge('Trop chère', 'bad'), low: badge('Prix bas', 'warn'), ok: badge('OK', 'good') }[r.status];
   return card(
     r.track,
     [
@@ -379,7 +382,7 @@ function prefillPanel(list, free) {
         busy: false,
         error: null,
         message:
-          `${res.filled} carte${plural(res.filled, '', 's')} prête${plural(res.filled, '', 's')} sur WAX, 1 ♫ sous l’annonce la moins chère du moment. ` +
+          `${res.filled} carte${plural(res.filled, '', 's')} prête${plural(res.filled, '', 's')} sur WAX, au prix qui a le plus de chances de partir. ` +
           (miss ? `${miss} introuvable${plural(miss, '', 's')} dans la fenêtre du site. ` : '') +
           (res.noRoom?.length ? `${res.noRoom.length} de plus que tes places d’annonce libres sur WAX. ` : '') +
           (skipped.length
@@ -412,7 +415,7 @@ function prefillPanel(list, free) {
       'p',
       { class: 'note' },
       `Ouvre la vente groupée du Marché, coche ces cartes et remplit leurs prix (vente ${PREFILL_HOURS} h), jusqu’à remplir tes ${free} place${plural(free, '', 's')} libre${plural(free, '', 's')}. ` +
-        'Chaque prix est relu au moment de préremplir : 1 ♫ sous l’annonce la moins chère des autres joueurs, pour passer juste devant (prix conseillé si personne d’autre ne la vend). ' +
+        'Chaque prix est relu au moment de préremplir : 1 ♫ sous l’annonce la moins chère des autres joueurs, sans dépasser le prix des dernières ventes (si les autres sont trop chers, tu passes nettement devant). ' +
         'Rien n’est mis en vente : tu vérifies et tu cliques sur « Tout mettre en vente ».',
       preview.length < free
         ? ` Parmi les cartes vérifiées, seulement ${preview.length} vente${plural(preview.length, '', 's')} rapporte${plural(preview.length, '', 'nt')} plus que le recyclage.`
@@ -596,7 +599,15 @@ function renderSell(res) {
       res.wantPosts != null ? `${res.wantPosts} annonce${plural(res.wantPosts, '', 's')} « Cherche » sur WAX FM` : null,
     ].filter(Boolean).map((t) => h('span', null, t))),
     toSellSection(res),
-    h('h2', { class: 'section' }, `Mes annonces (${res.listings.length})`),
+    h(
+      'h2',
+      { class: 'section' },
+      `Mes annonces (${res.listings.length})`,
+      (() => {
+        const fix = res.listings.filter((l) => l.status !== 'ok').length;
+        return fix ? ` · ${fix} à corriger` : '';
+      })(),
+    ),
     res.listings.length ? res.listings.map(listingCard) : h('p', { class: 'empty' }, 'Aucune annonce en cours.'),
     announcePanel(res),
     othersWanted(res),
