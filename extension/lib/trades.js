@@ -5,6 +5,7 @@ import { RARITY } from './constants.js';
 
 export const TRADE_MAX_PER_SIDE = 5; // le site accepte 5 cartes au plus de chaque côté
 export const TRADE_FAIR_RATIO = 1.25; // échange équilibré : chaque côté vaut au plus 25 % de plus que l'autre
+export const TRADE_SITE_MAX_RATIO = 1.5; // le site refuse un échange dont un côté vaut plus de 1,5 fois l'autre (UNBALANCED)
 const MAX_GIVE_CHOICES = 12;
 const MAX_WANT_CHOICES = 8;
 
@@ -213,9 +214,10 @@ const lastOf = (g) => g.cards.filter((c) => c.last).length;
 /**
  * L'échange le plus intéressant entre mes cartes à donner et ses cartes que je veux (5 au plus de chaque côté).
  * Parmi les échanges équilibrés (chaque côté vaut au plus 25 % de plus que l'autre), celui où je reçois le plus.
- * Sans échange équilibré possible, le plus proche de l'équilibre ; `gap` dit combien de Mélodies il manque d'un côté.
+ * Sans échange équilibré possible, le plus proche de l'équilibre, s'il reste accepté par le site (un côté vaut au plus
+ * 1,5 fois l'autre) ; `gap` dit combien de Mélodies il manque d'un côté. Sinon, null : le site le refuserait.
  */
-export function bestDeal(give, want, { maxPerSide = TRADE_MAX_PER_SIDE, fairRatio = TRADE_FAIR_RATIO } = {}) {
+export function bestDeal(give, want, { maxPerSide = TRADE_MAX_PER_SIDE, fairRatio = TRADE_FAIR_RATIO, maxRatio = TRADE_SITE_MAX_RATIO } = {}) {
   if (!give?.length || !want?.length) return null;
   const g = [...give].sort((a, b) => b.value - a.value).slice(0, MAX_GIVE_CHOICES);
   const w = [...want].sort((a, b) => b.value - a.value).slice(0, MAX_WANT_CHOICES);
@@ -245,6 +247,7 @@ export function bestDeal(give, want, { maxPerSide = TRADE_MAX_PER_SIDE, fairRati
     const giveValue = pick.total;
     const hiSide = Math.max(giveValue, wantValue);
     const loSide = Math.max(1, Math.min(giveValue, wantValue));
+    if (hiSide / loSide > maxRatio) continue; // refusé par le site
     const fair = hiSide / loSide <= fairRatio;
     const deal = {
       give: pick.cards,
