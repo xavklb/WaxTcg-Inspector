@@ -69,7 +69,7 @@ test('runSell : les ventes les plus intéressantes d’abord', async () => {
   const [top] = res.toSell;
   assert.equal(top.track.id, '7030'); // 537 souhaits, personne n'en vend
   assert.equal(top.verdict, 'no-seller');
-  assert.equal(top.price, top.range.max);
+  assert.ok(top.price <= Math.round(top.fairPrice * 1.15), 'pas plus de 15 % au-dessus des dernières ventes');
   assert.equal(res.toSell.at(-1).track.id, '7004', 'Découverte qui ne se vend pas : en dernier');
 });
 

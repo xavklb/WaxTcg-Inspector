@@ -321,7 +321,7 @@ export async function runSell(api, settings, { now = Date.now, progress = () => 
     const detail = await api.get(`/api/market/${l.trackId}`, { ttlMs: DETAIL_TTL });
     listings.push(reviewListing(l, detail, track, clock()));
   }
-  const rank = { undercut: 0, low: 1, ok: 2 };
+  const rank = { undercut: 0, high: 1, low: 2, ok: 3 };
   listings.sort((a, b) => rank[a.status] - rank[b.status] || a.hoursLeft - b.hoursLeft);
 
   // Un numéro déjà en vente n'est jamais proposé une seconde fois.
@@ -509,7 +509,6 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     if (m.give.length) oneWay.theyWant += 1;
     else if (m.want.length) oneWay.theyHave += 1;
   }
-  await tradeMemory?.set?.(memory);
 
   // Cote des cartes que je veux (1 requête par carte, gardée en cache).
   const wantIds = [...new Set(matches.flatMap((m) => m.want.map((w) => String(w.track.id))))];
@@ -524,10 +523,15 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
   }
 
   const trades = [];
+  let unbalanced = 0; // échanges possibles, mais tous trop déséquilibrés pour le site
   for (const m of matches) {
     for (const w of m.want) w.value = quotes.get(String(w.track.id)) ?? RARITY[w.track.rarity]?.base ?? 0;
     const deal = bestDeal(m.give, m.want);
-    if (!deal) continue;
+    if (!deal) {
+      unbalanced += 1;
+      memory.players[m.player.username.toLowerCase()] = now(); // pas d'échange acceptable : relu après le délai
+      continue;
+    }
     trades.push({
       who: m.player.username,
       source: m.partner.source,
@@ -545,6 +549,8 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     });
   }
 
+  await tradeMemory?.set?.(memory);
+
   const count = (src) => all.filter((c) => c.sources.includes(src)).length;
   return {
     at: now(),
@@ -555,6 +561,7 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     bySource: { chat: count('chat'), wall: count('wall'), owners: count('owners') },
     noLabel: use.chat && !label,
     inProgress: found.length - all.length,
+    unbalanced,
     fewWishes: all.length - targeted.length,
     recentlyRead: targeted.length - fresh.length,
     remaining: fresh.length - partners.length,

@@ -281,3 +281,18 @@ test('réglages : coups de cœur et artistes protégés proposés ou non', () =>
   assert.equal(s.sellFavorites, false);
   assert.equal(s.sellProtectedArtists, true); // valeur invalide : défaut
 });
+
+test('annonce trop chère : la moins chère, mais bien au-dessus des ventes récentes', () => {
+  const listing = { id: 5, trackId: '1', price: 1500, expiresAt: NOW + 40 * H };
+  const history = sales([1, 1000], [2, 1000], [3, 1000]);
+  const detail = { quote: 1000, range: { min: 750, max: 2000 }, listings: [{ id: 5, price: 1500, mine: true }, { id: 6, price: 1900, mine: false }], history };
+  const r = reviewListing(listing, detail, track(1), NOW);
+  assert.equal(r.status, 'high');
+  assert.equal(r.suggested, 1000);
+  const fine = reviewListing({ ...listing, price: 1100 }, { ...detail, listings: [{ id: 6, price: 1900, mine: false }] }, track(1), NOW);
+  assert.equal(fine.status, 'ok', '+10 % : encore raisonnable');
+  // Dépassée par un vendeur lui-même trop cher : on conseille le prix des ventes, pas « moins cher − 1 ».
+  const under = reviewListing({ ...listing, price: 1950 }, detail, track(1), NOW);
+  assert.equal(under.status, 'undercut');
+  assert.equal(under.suggested, 1000);
+});

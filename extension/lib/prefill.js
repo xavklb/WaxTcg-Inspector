@@ -2,33 +2,39 @@
 // Le panneau choisit les cartes et les prix ; prefill.js (script de contenu) les reporte dans la fenêtre du site.
 // La mise en vente reste toujours faite par le joueur, avec le bouton « Tout mettre en vente » du site.
 import { MARKET, RARITY } from './constants.js';
-import { allowedRange, clamp, netAfterTax, otherListings } from './analysis.js';
+import { allowedRange, clamp, netAfterTax, otherListings, salesStats, sellCeiling } from './analysis.js';
 import { fmt } from './format.js';
 
-export const PREFILL_HOURS = 48;
+export const PREFILL_HOURS = 72; // la durée la plus longue : plus de temps pour trouver un acheteur
 // Fiches du Marché lues en plus de l'analyse quand il manque des ventes pour remplir les places libres.
 export const PREFILL_EXTRA_DETAILS = 60;
 // Juste avant de préremplir, chaque fiche est relue si elle date de plus de 30 secondes.
 export const PREFILL_FRESH_MS = 30_000;
 
 /**
- * Prix pour passer juste devant : 1 ♫ sous l'annonce la moins chère des autres joueurs,
- * dans la fourchette autorisée par le site. Mes propres annonces ne comptent pas.
- * Personne d'autre ne la vend : le prix conseillé par l'analyse.
+ * Prix pour que la carte parte : 1 ♫ sous l'annonce la moins chère des autres joueurs, sans dépasser le prix
+ * des dernières ventes (si les autres vendeurs sont trop chers, on ne les suit pas), dans la fourchette du site.
+ * Mes propres annonces ne comptent pas. Personne d'autre ne la vend : le prix conseillé par l'analyse, plafonné.
  * `detail` : fiche fraîche du Marché (/api/market/{id}) ; sans elle, les données de l'analyse.
  * `front` est faux quand le moins cher est sous le prix minimum autorisé : impossible de passer devant.
+ * `capped` : prix des dernières ventes, sous les autres vendeurs trop chers.
  */
-export function frontPrice(sale, detail = null) {
+export function frontPrice(sale, detail = null, now = Date.now()) {
   const quote = detail?.quote ?? sale.quote ?? 0;
   const range = detail?.range ?? sale.range ?? allowedRange(quote, sale.track?.rarity);
   const cheapest = detail ? (otherListings(detail.listings)[0]?.price ?? null) : (sale.cheapestOther ?? null);
-  const price = Math.round(clamp(cheapest == null ? sale.price : cheapest - 1, range.min, range.max));
+  const stats = detail ? salesStats(detail.history, now) : (sale.stats ?? null);
+  const noSeller = cheapest == null;
+  const ceiling = sellCeiling({ stats, quote, range, wanted: Boolean(sale.wanted), noSeller });
+  const target = noSeller ? sale.price : cheapest - 1;
+  const price = Math.round(clamp(Math.min(target, ceiling), range.min, range.max));
   const net = netAfterTax(price);
   const recycle = RARITY[sale.track?.rarity]?.recycle ?? 0;
   return {
     price,
     cheapest,
-    front: cheapest == null || price < cheapest,
+    front: noSeller || price < cheapest,
+    capped: !noSeller && price < cheapest - 1,
     net,
     gain: sale.duplicates > 0 ? net - recycle : net,
   };
@@ -105,11 +111,13 @@ export function prefillNote(r, fp) {
   const why =
     fp.cheapest == null
       ? r.premium
-        ? `personne d’autre ne la vend, elle est demandée : cote ×${String(r.premium).replace('.', ',')}`
-        : 'personne d’autre ne la vend : prix conseillé'
-      : fp.front
-        ? `1 ♫ sous le moins cher (${fmt(fp.cheapest)} ♫)`
-        : `le moins cher (${fmt(fp.cheapest)} ♫) est sous le prix minimum autorisé : prix minimum`;
+        ? `personne d’autre ne la vend, elle est demandée : +${Math.round((r.premium - 1) * 100)} %`
+        : 'personne d’autre ne la vend : prix des dernières ventes'
+      : !fp.front
+        ? `le moins cher (${fmt(fp.cheapest)} ♫) est sous le prix minimum autorisé : prix minimum`
+        : fp.capped
+          ? `prix des dernières ventes : les autres vendeurs (dès ${fmt(fp.cheapest)} ♫) sont trop chers`
+          : `1 ♫ sous le moins cher (${fmt(fp.cheapest)} ♫)`;
   const gain = r.duplicates > 0 ? ` (+${fmt(fp.gain)} vs recyclage)` : '';
   return `WAX Inspector · ${why} · net ${fmt(fp.net)} ♫${gain}`;
 }
