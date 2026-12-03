@@ -1,7 +1,3 @@
-// WAX Inspector : préremplit la vente groupée du Marché à la demande du panneau.
-//
-// Ouvre « Vendre / Enchères », coche les cartes choisies, passe à « Fixer les prix » et remplit chaque prix.
-// Ne clique jamais sur « Tout mettre en vente » : c'est le joueur qui vérifie et confirme.
 (() => {
   const PICK_TITLES = ['Vendre une carte', 'Vendre plusieurs cartes'];
   const PRICE_TITLE = 'Fixer les prix';
@@ -35,7 +31,7 @@
     }
   }
 
-  // Change la valeur d'un champ géré par React et le prévient, comme une saisie au clavier.
+  // setter natif, sinon React ne voit pas le changement
   function setValue(el, value) {
     const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, String(value));
@@ -43,25 +39,24 @@
   }
 
   async function openSellWindow() {
-    if (priceModal()) throw new Error('Ferme d’abord la fenêtre « Fixer les prix » ouverte sur WAX, puis relance.');
+    if (priceModal()) throw new Error('Ferme d\'abord la fenêtre "Fixer les prix" ouverte sur WAX, puis relance.');
     if (pickModal()) return;
     if (location.hash !== '#marche') location.hash = '#marche';
     const btn = await waitFor(() => document.querySelector('button.mk-sell'), 8000);
-    if (!btn) throw new Error('Bouton « Vendre / Enchères » introuvable sur la page du Marché.');
+    if (!btn) throw new Error('Bouton "Vendre / Enchères" introuvable sur la page du Marché.');
     btn.click();
-    if (!(await waitFor(pickModal, 5000))) throw new Error('La fenêtre « Vendre une carte » ne s’est pas ouverte.');
+    if (!(await waitFor(pickModal, 5000))) throw new Error('La fenêtre "Vendre une carte" ne s\'est pas ouverte.');
   }
 
   async function ensureMulti() {
     const chip = pickModal()?.querySelector('button.sell-multi');
-    if (!chip) throw new Error('Bouton « Vendre plusieurs à la fois » introuvable.');
+    if (!chip) throw new Error('Bouton "Vendre plusieurs à la fois" introuvable.');
     if (chip.getAttribute('aria-pressed') === 'true') return;
     chip.click();
     const ok = await waitFor(() => pickModal()?.querySelector('button.sell-multi[aria-pressed="true"]'), 3000);
-    if (!ok) throw new Error('Impossible de passer en « Vendre plusieurs à la fois ».');
+    if (!ok) throw new Error('Impossible de passer en "Vendre plusieurs à la fois".');
   }
 
-  // Cases de la grille qui correspondent au titre, la meilleure d'abord (même artiste, même rareté).
   function cellsMatching(item) {
     const title = norm(item.title);
     const artist = norm(item.artist);
@@ -80,7 +75,7 @@
 
   async function selectCard(item) {
     const search = pickModal()?.querySelector('input[type="search"]');
-    if (!search) throw new Error('La fenêtre « Vendre une carte » a été fermée.');
+    if (!search) throw new Error('La fenêtre "Vendre une carte" a été fermée.');
     setValue(search, item.title);
     const cell = await waitFor(() => cellsMatching(item)[0], 3000);
     if (!cell) return false;
@@ -106,33 +101,31 @@
   async function prefill(items, hours) {
     await openSellWindow();
     await ensureMulti();
-    // « Choisis les cartes à mettre en vente (3 places libres) » : le site refuse d'en cocher plus.
     const intro = pickModal()?.querySelector('.fusion-intro')?.textContent ?? '';
     const freeMatch = intro.match(/\((\d+) places? libres?\)/);
     const free = freeMatch ? Number(freeMatch[1]) : items.length;
-    if (free === 0) throw new Error('Tu n’as plus de place d’annonce libre sur WAX.');
+    if (free === 0) throw new Error("Tu n'as plus de place d'annonce libre sur WAX.");
     const noRoom = items.slice(free).map((m) => m.id);
     const selected = [];
     const missing = [];
     for (const item of items.slice(0, free)) ((await selectCard(item)) ? selected : missing).push(item);
     const search = pickModal()?.querySelector('input[type="search"]');
     if (search) setValue(search, '');
-    if (!selected.length) throw new Error('Aucune des cartes n’a été trouvée dans la fenêtre de vente du site.');
+    if (!selected.length) throw new Error("Aucune des cartes n'a été trouvée dans la fenêtre de vente du site.");
 
     const next = pickModal()?.querySelector('.sell-multi-bar button.btn-primary');
-    if (!next || next.disabled) throw new Error('Bouton « Fixer les prix » introuvable.');
+    if (!next || next.disabled) throw new Error('Bouton "Fixer les prix" introuvable.');
     next.click();
     const list = await waitFor(() => {
       const ul = priceModal()?.querySelector('ul.bulk-sell');
       return ul && ul.querySelectorAll(':scope > li').length >= selected.length ? ul : null;
     }, 30000, 200);
-    if (!list) throw new Error('Le site n’a pas chargé les cotes à temps.');
+    if (!list) throw new Error("Le site n'a pas chargé les cotes à temps.");
 
     const sel = priceModal()?.querySelector('select[aria-label="Durée de la vente"]');
     if (sel && [...sel.options].some((o) => o.value === String(hours))) setValue(sel, hours);
     await sleep(100);
 
-    // Les lignes sont dans l'ordre de sélection ; le titre sert de vérification.
     const rows = [...list.querySelectorAll(':scope > li')];
     const used = new Set();
     let filled = 0;

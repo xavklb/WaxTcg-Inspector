@@ -1,4 +1,3 @@
-// Calculs purs (sans accès réseau) : prix, taxe, liquidité, opportunités.
 import { MARKET, RARITY } from './constants.js';
 import { fmt, pct } from './format.js';
 
@@ -13,19 +12,15 @@ export function median(values) {
   return xs.length % 2 ? xs[mid] : (xs[mid - 1] + xs[mid]) / 2;
 }
 
-/** Ce que le vendeur touche : prix moins la taxe du Marché (arrondie au-dessus). */
 export function netAfterTax(price, rate = MARKET.taxRate) {
   if (!(price > 0)) return 0;
   return price - Math.ceil(price * rate);
 }
 
-/** Prix d'achat le plus haut qui garde au moins `minProfit` et `minRoi` pour une revente nette `net`. */
 export function maxBuyPrice(net, { minProfit = 0, minRoi = 0 } = {}) {
-  // + 1e-9 : évite que 1100 / 1,1 = 999,999… soit arrondi à 999.
   return Math.max(0, Math.floor(Math.min(net - minProfit, net / (1 + minRoi)) + 1e-9));
 }
 
-/** Fourchette de prix autorisée : 75–200 % de la cote, bornée par la rareté. */
 export function allowedRange(quote, rarity) {
   const lim = RARITY[rarity] ?? { min: 1, max: Number.MAX_SAFE_INTEGER };
   const min = Math.max(lim.min, Math.floor(quote * MARKET.below));
@@ -33,11 +28,6 @@ export function allowedRange(quote, rarity) {
   return { min, max: Math.max(min, max) };
 }
 
-/**
- * Statistiques de ventes d'un titre à partir de son historique [{at, price}].
- * perDay : ventes par jour sur les 7 derniers jours (sur au moins 1 jour pour un titre récent).
- * momentum : écart entre la médiane des 5 dernières ventes et celle des 10 précédentes.
- */
 export function salesStats(history, now) {
   const sales = (history ?? [])
     .filter((s) => s && s.price > 0 && Number.isFinite(s.at) && s.at <= now)
@@ -62,21 +52,12 @@ export function salesStats(history, now) {
   };
 }
 
-/** Annonces des autres joueurs, de la moins chère à la plus chère. */
 export function otherListings(listings) {
   return (listings ?? []).filter((l) => l && !l.mine && l.price > 0).sort((a, b) => a.price - b.price);
 }
 
-/**
- * Pour que la carte parte, son prix ne dépasse pas ce que les acheteurs ont payé ces derniers jours
- * (médiane des 5 dernières ventes, ou la cote sans vente) :
- * - normal : au plus le prix des dernières ventes ;
- * - wanted : une carte demandée que personne d'autre ne vend et qui s'est vendue cette semaine, au plus +15 % ;
- * - tooHigh : au-delà de +15 %, une annonce est « trop chère ».
- */
 export const SELL_CEILING = Object.freeze({ normal: 1, wanted: 1.15, tooHigh: 1.15 });
 
-/** Prix maximum conseillé pour qu'une carte se vende, dans la fourchette autorisée. */
 export function sellCeiling({ stats, quote = 0, range = null, wanted = false, noSeller = false }) {
   const ref = stats?.recentMedian ?? quote ?? 0;
   const k = wanted && noSeller && (stats?.count7d ?? 0) > 0 ? SELL_CEILING.wanted : SELL_CEILING.normal;
@@ -84,10 +65,6 @@ export function sellCeiling({ stats, quote = 0, range = null, wanted = false, no
   return clamp(Math.round(ref * k), r.min, r.max);
 }
 
-/**
- * Prix de revente réaliste : médiane des dernières ventes (ou la cote s'il n'y en a pas),
- * juste sous le concurrent le moins cher, dans la fourchette autorisée.
- */
 export function resalePrice({ quote, rarity, range, stats, competitor }) {
   const r = range ?? allowedRange(quote, rarity);
   let target = stats?.recentMedian ?? quote;
@@ -99,9 +76,6 @@ function liquidityReason(stats, minSales7d) {
   return stats.count7d < minSales7d ? `Peu de ventes (${stats.count7d} en 7 j)` : null;
 }
 
-// ---------------------------------------------------------------- Achat-revente
-
-/** Premier tri, sans requête supplémentaire, sur la liste du Marché. */
 export function screenFlips(items, { budget, minProfit = 0, screenRatio = 0.88 }) {
   return (items ?? [])
     .filter((it) => it?.track?.id && it.quote > 0 && it.best > 0 && it.best <= budget)
@@ -111,7 +85,6 @@ export function screenFlips(items, { budget, minProfit = 0, screenRatio = 0.88 }
     .sort((a, b) => b.potential - a.potential);
 }
 
-/** Vérifie une piste d'achat-revente avec la fiche détaillée du titre (/api/market/{id}). */
 export function evaluateFlip(detail, track, now, settings) {
   const others = otherListings(detail?.listings);
   if (!others.length) return null;
@@ -152,11 +125,8 @@ export function evaluateFlip(detail, track, now, settings) {
   };
 }
 
-// ---------------------------------------------------------------- Enchères
-
 const auctionPrice = (a) => a.next ?? a.bid ?? a.start;
 
-/** Premier tri des enchères ouvertes (/api/auctions). */
 export function screenAuctions(open, serverNow, { budget, auctionHorizonMin = 120, screenRatio = 0.88, minProfit = 0 }) {
   return (open ?? [])
     .filter((a) => a?.track?.id && !a.mine && !a.leading && !a.passed && a.quote > 0)
@@ -206,9 +176,6 @@ export function evaluateAuction(auction, detail, serverNow, settings) {
   };
 }
 
-// ---------------------------------------------------------------- Vente
-
-/** Contrôle d'une de mes annonces ouvertes face aux autres vendeurs et aux ventes récentes. */
 export function reviewListing(listing, detail, track, now) {
   const others = otherListings(detail?.listings);
   const stats = salesStats(detail?.history, now);
@@ -224,7 +191,6 @@ export function reviewListing(listing, detail, track, now) {
     status = 'undercut';
     suggested = clamp(Math.min(cheapestOther - 1, ceiling), range.min, range.max);
   } else if (fair > 0 && listing.price > fair * SELL_CEILING.tooHigh && ceiling < listing.price) {
-    // La moins chère, mais bien au-dessus de ce que les acheteurs paient : elle risque de ne pas partir.
     status = 'high';
     suggested = ceiling;
   } else if (fair > 0 && listing.price < fair * 0.9) {
@@ -256,15 +222,6 @@ export function reviewListing(listing, detail, track, now) {
   };
 }
 
-/**
- * Cartes de ma collection à envisager de vendre :
- * - les doublons (on garde toujours le plus petit numéro) ;
- * - les cartes « hype », dont la valeur dépasse `hypeRatio` × la cote de base de leur rareté.
- * Les coups de cœur et les artistes protégés ne sont pas exclus mais signalés :
- * favorite / sellIsFavorite (le numéro à vendre est en coup de cœur), protectedArtist.
- * `stats` vient de /api/stats : copies {id: [[numéro, rareté d'origine], …]}, values, lockedSerials.
- * `protectedArtists` vient de /api/game (state.protectArtists) : identifiants d'artistes.
- */
 export function collectionCandidates({ tracks, stats, protectedArtists = [], hypeRatio = 3, minValue = 0 }) {
   const protectedIds = new Set((protectedArtists ?? []).map(String));
   const out = [];
@@ -282,8 +239,6 @@ export function collectionCandidates({ tracks, stats, protectedArtists = [], hyp
     const hype = ratio >= hypeRatio && value >= minValue;
     if (duplicates <= 0 && !hype) continue;
 
-    // Numéro à vendre : le plus grand qui n'est ni gardé ni en coup de cœur,
-    // sinon le plus grand hors coup de cœur, sinon un coup de cœur (il faudra retirer le cœur).
     const bySerialDesc = [...copies].sort((a, b) => b.serial - a.serial);
     const sell =
       (duplicates > 0 && bySerialDesc.find((c) => !locked.has(c.serial) && c.serial !== keep)) ||
@@ -308,16 +263,8 @@ export function collectionCandidates({ tracks, stats, protectedArtists = [], hyp
   return out.sort((a, b) => (b.duplicates > 0) - (a.duplicates > 0) || b.value - a.value);
 }
 
-// ---------------------------------------------------------------- Cartes demandées
+const WISHES_HOT = 100;
 
-const WISHES_HOT = 100; // au-delà, une carte sans vendeur peut viser le prix maximum autorisé
-
-/**
- * Cartes demandées que je possède, en croisant :
- * - `wanted` : les cartes les plus souhaitées du Marché ({track, wishes, best}, /api/market) ;
- * - `wallPosts` : les annonces du mur WAX FM ({kind: 'want' | 'give', track, who, note, at, mine}, /api/wall).
- * Renvoie `mine` (cartes que j'ai, à vendre) et `others` (les plus souhaitées que je n'ai pas).
- */
 export function demandCandidates({ wanted = [], wallPosts = [], tracks = [], stats = {}, protectedArtists = [] }) {
   const ownedTracks = new Map((tracks ?? []).filter((t) => t?.id).map((t) => [String(t.id), t]));
   const protectedIds = new Set((protectedArtists ?? []).map(String));
@@ -371,19 +318,15 @@ export function demandCandidates({ wanted = [], wallPosts = [], tracks = [], sta
   return { mine, others };
 }
 
-// ---------------------------------------------------------------- Vente : quoi vendre en premier
-
-/** Poids du classement des ventes (voir evaluateSale). */
 export const SELL_PRIORITY = Object.freeze({
   horizonDays: 3, // durée d'annonce la plus longue (72 h)
-  lastCopy: 0.5, // un dernier exemplaire compte pour moitié : tu perds la carte et sa valeur de collection
-  liked: 0.7, // coup de cœur ou artiste protégé (si tu acceptes de les vendre) : à gain égal, ils passent après
+  lastCopy: 0.5,
+  liked: 0.7,
   falling: 1.2, // prix en baisse : mieux vaut vendre tout de suite
   fallingMomentum: -0.15, // baisse des 5 dernières ventes face aux 10 précédentes
-  wantedBoost: 1.5, // premier tri (avant les fiches) : une carte demandée part plus facilement
+  wantedBoost: 1.5,
 });
 
-/** Retire de ma collection les numéros que j'ai déjà mis en vente, s'ils y figurent encore. */
 export function withoutListed(stats, listedSerials = {}) {
   const ids = Object.keys(listedSerials ?? {});
   if (!stats?.copies || !ids.length) return stats;
@@ -395,11 +338,6 @@ export function withoutListed(stats, listedSerials = {}) {
   return { ...stats, copies };
 }
 
-/**
- * Une seule liste de cartes à vendre : mes doublons et cartes « hype » (collectionCandidates),
- * enrichis par la demande, plus les cartes demandées que j'ai (demandCandidates().mine).
- * Chaque carte porte `wanted` (souhaitée au Marché ou cherchée sur WAX FM), `wishes`, `requests` et `posts`.
- */
 export function mergeSaleCandidates(collection = [], demand = []) {
   const byId = new Map();
   const noDemand = { wishes: 0, requests: 0, posts: [], topWanted: false, marketBest: null, wanted: false };
@@ -442,10 +380,6 @@ export function mergeSaleCandidates(collection = [], demand = []) {
   return [...byId.values()];
 }
 
-/**
- * Écarte, selon mes réglages, les cartes en coup de cœur (le numéro à vendre a un cœur)
- * et les titres de mes artistes protégés. `liked` compte ces cartes, écartées ou non.
- */
 export function filterSaleCandidates(cands, { sellFavorites = true, sellProtectedArtists = true } = {}) {
   const liked = { favorites: 0, protectedArtists: 0 };
   const kept = [];
@@ -462,27 +396,16 @@ const likedFactor = (c) => (c.sellIsFavorite ? SELL_PRIORITY.liked : 1) * (c.pro
 const keepFactor = (c) => (c.duplicates > 0 ? 1 : SELL_PRIORITY.lastCopy);
 const recycleOf = (track) => RARITY[track?.rarity]?.recycle ?? 0;
 
-/** Premier tri, avant de lire les fiches du Marché : valeur nette estimée, demande, coups de cœur. */
 export function preScore(cand) {
   const net = netAfterTax(cand.value ?? 0);
   const gain = cand.duplicates > 0 ? net - recycleOf(cand.track) : net;
   return Math.max(0, gain) * keepFactor(cand) * likedFactor(cand) * (cand.wanted ? SELL_PRIORITY.wantedBoost : 1);
 }
 
-/**
- * Prime sur le prix des dernières ventes quand personne d'autre n'en vend et qu'elle s'est vendue cette semaine :
- * +15 % au-delà de 100 souhaits ou si plusieurs joueurs la cherchent, +5 % sinon. Assez pour en profiter,
- * pas assez pour décourager l'acheteur (le Marché affiche l'écart à la cote).
- */
 export function demandPremium({ wishes = 0, requests = 0 } = {}) {
   return wishes >= WISHES_HOT || requests >= 2 ? SELL_CEILING.wanted : 1.05;
 }
 
-/**
- * Chances de vendre sous `horizonDays` jours : les acheteurs arrivent au rythme des ventes des 7 derniers jours
- * (loi de Poisson) et prennent d'abord les annonces moins chères ou au même prix (`ahead`, les miennes comprises).
- * Une carte demandée a au moins 50 % de chances, 75 % sans autre vendeur, 90 % au-delà de 100 souhaits.
- */
 export function saleChance({ perDay = 0, ahead = 0, wanted = false, noSeller = false, wishes = 0, horizonDays = SELL_PRIORITY.horizonDays } = {}) {
   const mu = Math.max(0, perDay) * horizonDays;
   let term = Math.exp(-mu);
@@ -496,20 +419,6 @@ export function saleChance({ perDay = 0, ahead = 0, wanted = false, noSeller = f
   return clamp(p, 0.02, 0.99);
 }
 
-/**
- * Prix conseillé, chances de vente et priorité d'une carte de ma collection, avec la fiche du titre (/api/market/{id}).
- *
- * Prix conseillé (`price`), pour que la carte parte :
- * - personne d'autre n'en vend : le prix des dernières ventes, avec une petite prime si elle est demandée
- *   et s'est vendue cette semaine (demandPremium, +15 % au plus) ;
- * - sinon juste sous le moins cher des autres vendeurs, sans dépasser le prix des dernières ventes
- *   (si les autres vendeurs sont trop chers, on ne les suit pas).
- * `fairPrice` : le prix des dernières ventes (médiane des 5 dernières, ou la cote).
- *
- * Priorité (`score`, en ♫) = gain × chances de vendre sous 3 jours, puis :
- * ×0,5 pour un dernier exemplaire, ×0,7 pour un coup de cœur ou un artiste protégé, ×1,2 si le prix baisse.
- * Le gain d'un doublon est ce que la vente rapporte de plus que le recyclage.
- */
 export function evaluateSale(cand, detail, now) {
   const listings = (detail?.listings ?? []).filter((l) => l && l.price > 0);
   const others = otherListings(listings);
@@ -571,7 +480,6 @@ export function evaluateSale(cand, detail, now) {
   };
 }
 
-/** Les ventes les plus intéressantes d'abord ; celles qu'il vaut mieux recycler à la fin. */
 export function rankSales(sales) {
   return [...(sales ?? [])].sort(
     (a, b) => Number(a.verdict === 'recycle') - Number(b.verdict === 'recycle') || b.score - a.score || b.net - a.net,

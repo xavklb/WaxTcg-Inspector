@@ -5,10 +5,10 @@ Tout ce qu'il faut pour remplir le [tableau de bord du Chrome Web Store](https:/
 ## Avant de commencer
 
 - **Compte développeur** : frais d'inscription unique de 5 $, validation en deux étapes du compte Google, et une adresse e-mail de contact vérifiée. Elle sera visible sur la fiche.
-- **Politique de confidentialité** : [`PRIVACY.md`](../PRIVACY.md) doit être publiée à une adresse **publique**. Le dépôt GitHub étant privé, son lien ne marchera pas. Le plus simple : un Gist GitHub public (gist.github.com) avec le contenu du fichier, ou un document Google « Publié sur le Web ». Note l'adresse obtenue.
+- **Politique de confidentialité** : [`PRIVACY.md`](../PRIVACY.md) doit être publiée à une adresse **publique**. Le dépôt GitHub étant privé, son lien ne marchera pas. Le plus simple : un Gist GitHub public (gist.github.com) avec le contenu du fichier, ou un document Google "Publié sur le Web". Note l'adresse obtenue.
 - **Deux risques à peser** :
-  - Les règles de WAX interdisent les scripts. L'extension lit l'API avec la session du joueur, et le bouton « Préremplir sur WAX » remplit la fenêtre de vente du site (sans la valider). La publier la rend visible des créateurs du jeu, et ton propre compte est lié à la fiche.
-  - Le nom « WAX » appartient au jeu. La fiche dit clairement que l'extension est **non officielle**, mais Google peut la refuser pour usage de marque. Une autorisation des créateurs de WAX supprimerait ce risque.
+  - Les règles de WAX interdisent les scripts. L'extension lit l'API avec la session du joueur, et le bouton "Préremplir sur WAX" remplit la fenêtre de vente du site (sans la valider). La publier la rend visible des créateurs du jeu, et ton propre compte est lié à la fiche.
+  - Le nom "WAX" appartient au jeu. La fiche dit clairement que l'extension est **non officielle**, mais Google peut la refuser pour usage de marque. Une autorisation des créateurs de WAX supprimerait ce risque.
 
   La visibilité **Non répertoriée** (voir plus bas) limite les deux risques : seules les personnes qui ont le lien la trouvent.
 
@@ -26,7 +26,7 @@ La seconde commande vérifie l'extension (manifest, icônes, fichiers cités, ab
 
 Dans le tableau de bord : **Nouvel élément**, puis importe ce .zip.
 
-## 2. Fiche « Plate-forme de téléchargement » (Store listing)
+## 2. Fiche "Plate-forme de téléchargement" (Store listing)
 
 | Champ | Valeur |
 |---|---|
@@ -49,29 +49,29 @@ WAX Inspector t'aide à prendre de meilleures décisions au Marché du jeu de ca
 Extension non officielle, sans lien avec les créateurs de WAX.
 
 C'EST TOI QUI JOUES
-L'extension n'achète pas, ne vend pas et n'enchérit pas à ta place. Quand tu cliques sur « Analyser », elle lit les données du jeu et affiche ses conseils dans un panneau latéral, à côté du site. Si tu le demandes, elle prépare la vente groupée du site avec ses prix conseillés : c'est toi qui vérifies et confirmes.
+L'extension n'achète pas, ne vend pas et n'enchérit pas à ta place. Quand tu cliques sur "Analyser", elle lit les données du jeu et affiche ses conseils dans un panneau latéral, à côté du site. Si tu le demandes, elle prépare la vente groupée du site avec ses prix conseillés : c'est toi qui vérifies et confirmes.
 
 CE QU'ELLE FAIT
 • Acheter : les titres en vente sous leur prix de revente réaliste, vérifiés sur les ventes récentes, avec le prix d'achat maximum et le gain net après la taxe de 5 %.
 • Enchères : les enchères Or et plus qui se terminent bientôt sous leur valeur, avec la mise à ne pas dépasser.
 • Vendre : tes doublons, tes cartes en pleine hype et les cartes que d'autres joueurs cherchent, classés de la plus intéressante à la moins intéressante (gain, chances de vendre sous 3 jours, demande). Tu choisis si tes coups de cœur et tes artistes protégés sont proposés. Un bouton prépare la vente groupée du site avec les meilleurs doublons et leurs prix. En plus : le contrôle de tes annonces et un message prêt à copier pour le chat de ton label.
-• Échanges : les joueurs du chat de ton label, du mur WAX FM ou qui possèdent tes souhaits, qui cherchent tes cartes et ont des cartes de ta liste de souhaits, avec l'échange équilibré à leur proposer. Un bouton ouvre « Nouvel échange » déjà rempli sur le site : c'est toi qui l'envoies. Tu choisis si tes cartes en un seul exemplaire, tes artistes likés et tes sons en coup de cœur peuvent être proposés. Un bouton ajoute à ta liste de souhaits les cartes de tes artistes likés que tu n'as pas, avec le bouton « Me prévenir si en vente » du site.
+• Échanges : les joueurs du chat de ton label, du mur WAX FM ou qui possèdent tes souhaits, qui cherchent tes cartes et ont des cartes de ta liste de souhaits, avec l'échange équilibré à leur proposer. Un bouton ouvre "Nouvel échange" déjà rempli sur le site : c'est toi qui l'envoies. Tu choisis si tes cartes en un seul exemplaire, tes artistes likés et tes sons en coup de cœur peuvent être proposés. Un bouton ajoute à ta liste de souhaits les cartes de tes artistes likés que tu n'as pas, avec le bouton "Me prévenir si en vente" du site.
 • Deck : le meilleur deck Face to Face de ta collection, et la carte à poser pour chacune des 9 questions.
 • SNEP : les singles certifiés Or, Platine ou Diamant dont la carte n'est pas encore montée dans WAX.
 
 COMMENT L'UTILISER
 1. Ouvre waxtcg.com et connecte-toi.
 2. Clique sur l'icône de l'extension : le panneau s'ouvre à côté du site.
-3. Choisis un onglet et clique sur « Analyser ».
+3. Choisis un onglet et clique sur "Analyser".
 
 TES DONNÉES
 Tout reste dans ton navigateur : tes réglages et tes dernières analyses. Pas de compte, pas de serveur, pas de publicité, pas de statistiques d'usage. L'extension ne contacte que waxtcg.com (avec ta session, comme le site lui-même) et le site public du SNEP. Tu peux tout effacer depuis les Réglages.
 
 À SAVOIR
-Les règles de WAX interdisent les scripts (« pas d'auto-clic ni de navigateur piloté »). L'extension lit le site avec ta session quand tu lances une analyse, et le bouton « Préremplir sur WAX » remplit la fenêtre de vente à ta place : garde un usage modéré. Les requêtes partent une par une, espacées (0,7 seconde par défaut), et sont mises en cache. Tu restes responsable de l'utilisation de ton compte.
+Les règles de WAX interdisent les scripts ("pas d'auto-clic ni de navigateur piloté"). L'extension lit le site avec ta session quand tu lances une analyse, et le bouton "Préremplir sur WAX" remplit la fenêtre de vente à ta place : garde un usage modéré. Les requêtes partent une par une, espacées (0,7 seconde par défaut), et sont mises en cache. Tu restes responsable de l'utilisation de ton compte.
 ```
 
-## 3. Onglet « Pratiques de confidentialité »
+## 3. Onglet "Pratiques de confidentialité"
 
 **Objectif unique** :
 
@@ -92,18 +92,18 @@ Aider le joueur à décider quoi acheter, vendre ou jouer dans le jeu de cartes 
 
 Coche ensuite les trois attestations : pas de vente à des tiers, pas d'utilisation sans rapport avec l'objectif unique, pas d'utilisation pour évaluer une solvabilité.
 
-**URL de la politique de confidentialité** : l'adresse publique de `PRIVACY.md` (voir « Avant de commencer »).
+**URL de la politique de confidentialité** : l'adresse publique de `PRIVACY.md` (voir "Avant de commencer").
 
 ## 4. Instructions de test (pour les examinateurs)
 
-À coller dans la section « Instructions de test » du tableau de bord :
+À coller dans la section "Instructions de test" du tableau de bord :
 
 ```text
 L'extension fonctionne sur le jeu gratuit WAX (https://waxtcg.com). Elle n'a pas de compte propre.
 1. Créez un compte gratuit sur waxtcg.com (ou connectez-vous) et ouvrez quelques boosters gratuits pour avoir des cartes.
 2. Rechargez l'onglet waxtcg.com, puis cliquez sur l'icône de l'extension : le panneau latéral s'ouvre.
-3. Choisissez un onglet (Acheter, Enchères, Vendre, Deck, SNEP) et cliquez sur « Analyser ».
-Sans onglet waxtcg.com ouvert et connecté, le panneau affiche un message qui demande de l'ouvrir. L'extension n'effectue aucune action de jeu : la mise en vente préparée par « Préremplir sur WAX » est toujours validée par le joueur.
+3. Choisissez un onglet (Acheter, Enchères, Vendre, Deck, SNEP) et cliquez sur "Analyser".
+Sans onglet waxtcg.com ouvert et connecté, le panneau affiche un message qui demande de l'ouvrir. L'extension n'effectue aucune action de jeu : la mise en vente préparée par "Préremplir sur WAX" est toujours validée par le joueur.
 ```
 
 ## 5. Distribution

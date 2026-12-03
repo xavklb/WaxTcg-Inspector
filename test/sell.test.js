@@ -38,7 +38,7 @@ test('numéros déjà en vente : retirés de ma collection', () => {
   assert.deepEqual(out.copies['2'], [[5, null]]);
   assert.equal(out.values, stats.values);
   assert.equal(withoutListed(stats, {}), stats);
-  assert.deepEqual(stats.copies['1'].length, 3, 'les stats d’origine ne bougent pas');
+  assert.deepEqual(stats.copies['1'].length, 3, "les stats d'origine ne bougent pas");
 });
 
 test('une seule liste : doublons et hype enrichis par la demande, plus les cartes demandées', () => {
@@ -166,7 +166,7 @@ test('premier tri : la valeur nette, la demande et les coups de cœur', () => {
 
 test('prix : on ne suit pas des vendeurs trop chers', () => {
   const r = evaluateSale(cand(), market({ listings: [{ id: 1, price: 1900, mine: false }] }), NOW);
-  assert.equal(r.price, 1000, 'au prix des dernières ventes, bien devant l’autre vendeur');
+  assert.equal(r.price, 1000, "au prix des dernières ventes, bien devant l'autre vendeur");
   const near = evaluateSale(cand(), market({ listings: [{ id: 1, price: 980, mine: false }] }), NOW);
   assert.equal(near.price, 979);
 });

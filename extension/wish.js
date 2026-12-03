@@ -1,8 +1,3 @@
-// WAX Inspector : ajoute une carte à la liste de souhaits à la demande du panneau.
-//
-// Ouvre la fiche de la carte et clique sur le bouton « Me prévenir si en vente » du site : c'est le site
-// qui envoie sa propre requête. L'extension ne fabrique aucune requête d'écriture.
-// Si la vérification « Es-tu humain ? » du site apparaît, elle s'arrête : c'est au joueur d'y répondre.
 (() => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -29,21 +24,20 @@
     if (humanCheck()) return { ok: false, humanCheck: true };
     const before = cardActions();
     location.hash = `#carte/${id}`;
-    // L'ancienne fiche disparaît pendant le chargement, puis celle de la carte demandée s'affiche.
     const actions = await waitFor(() => {
       const a = cardActions();
       return a && a !== before ? a : null;
     }, 12000);
-    if (!actions) return { ok: false, error: 'La fiche de la carte ne s’est pas ouverte.' };
+    if (!actions) return { ok: false, error: "La fiche de la carte ne s'est pas ouverte." };
     await sleep(150);
     const btn = wishButton();
     if (!btn) return { ok: true, skipped: 'owned' }; // je l'ai : le site n'affiche pas le bouton
     if (btn.getAttribute('aria-pressed') === 'true') return { ok: true, already: true };
-    btn.click();
+    btn.click(); // vrai bouton du site, il envoie son propre jeton
     const done = await waitFor(() => (humanCheck() ? 'human' : wishButton()?.getAttribute('aria-pressed') === 'true' ? 'ok' : null), 10000);
     if (done === 'ok') return { ok: true, added: true };
     if (done === 'human') return { ok: false, humanCheck: true };
-    return { ok: false, error: lastToast() ?? 'Le site n’a pas confirmé l’ajout.' };
+    return { ok: false, error: lastToast() ?? "Le site n'a pas confirmé l'ajout." };
   }
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {

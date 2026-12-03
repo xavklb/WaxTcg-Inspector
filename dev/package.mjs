@@ -1,8 +1,3 @@
-// Paquet à envoyer au Chrome Web Store : npm run package → dist/wax-inspector-<version>.zip
-//
-// Vérifie d'abord ce que le Store refuse ou signale le plus souvent : description trop longue,
-// icônes absentes ou à la mauvaise taille, fichier introuvable, code chargé à distance, version
-// différente de package.json. Le .zip contient le dossier extension/ (manifest.json à la racine).
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, join, posix, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,7 +6,6 @@ import { deflateRawSync } from 'node:zlib';
 const root = resolve(import.meta.dirname, '..');
 export const EXTENSION_DIR = resolve(root, 'extension');
 
-// Limites du Chrome Web Store.
 const MAX_NAME = 75;
 const MAX_DESCRIPTION = 132;
 const ICON_SIZES = [16, 32, 48, 128];
@@ -26,7 +20,6 @@ async function listFiles(dir, base = dir) {
   return out.sort();
 }
 
-/** Largeur et hauteur d'un PNG (en-tête IHDR), ou null si ce n'est pas un PNG. */
 export function pngSize(buf) {
   const signature = '89504e470d0a1a0a';
   if (buf.length < 24 || buf.subarray(0, 8).toString('hex') !== signature) return null;
@@ -43,7 +36,6 @@ const REMOTE_CODE = [
   [/<link[^>]*\bhref=["']https?:/i, 'feuille de style chargée depuis une adresse web'],
 ];
 
-/** Fichiers locaux cités par un fichier : imports JS, script et feuilles de style HTML. */
 function localRefs(name, text) {
   const refs = [];
   const patterns = name.endsWith('.html')
@@ -53,10 +45,6 @@ function localRefs(name, text) {
   return refs;
 }
 
-/**
- * Contrôle le dossier de l'extension avant publication.
- * Renvoie le manifest, les fichiers à empaqueter (fichiers cachés exclus) et la liste des problèmes.
- */
 export async function checkExtension(dir = EXTENSION_DIR, { packageVersion } = {}) {
   const problems = [];
   const all = await listFiles(dir);
@@ -79,7 +67,7 @@ export async function checkExtension(dir = EXTENSION_DIR, { packageVersion } = {
   const version = String(manifest.version ?? '');
   const parts = version.split('.');
   if (!/^\d+(\.\d+){0,3}$/.test(version) || parts.some((p) => Number(p) > 65535 || (p.length > 1 && p.startsWith('0')))) {
-    problems.push(`Version invalide : « ${version} » (1 à 4 nombres séparés par des points).`);
+    problems.push(`Version invalide : "${version}" (1 à 4 nombres séparés par des points).`);
   }
   if (packageVersion && version !== packageVersion) {
     problems.push(`La version du manifest (${version}) diffère de celle de package.json (${packageVersion}).`);
@@ -118,8 +106,6 @@ export async function checkExtension(dir = EXTENSION_DIR, { packageVersion } = {
   return { manifest, files, problems };
 }
 
-// ---------------------------------------------------------------- .zip (sans dépendance)
-
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let n = 0; n < 256; n += 1) {
@@ -136,7 +122,6 @@ export function crc32(buf) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-/** Archive .zip de `entries` ([{name, data}]), compressée, avec une date fixe : même contenu → même fichier. */
 export function zip(entries) {
   const DOS_DATE = ((2026 - 1980) << 9) | (1 << 5) | 1; // 1er janvier 2026, 00:00
   const chunks = [];

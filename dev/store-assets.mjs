@@ -1,10 +1,3 @@
-// Images de la fiche Chrome Web Store : npm run store-assets
-//
-// - extension/icons/icon-{16,32,48,128}.png, dessinées à partir de store/icon.svg ;
-// - store/screenshots/*.png (1280 × 800), prises sur l'aperçu du panneau (données de démonstration) ;
-// - store/promo-440x280.png, la petite vignette promotionnelle.
-//
-// Il faut Playwright et Chromium : npm i --no-save playwright && npx playwright install chromium
 import { mkdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -22,7 +15,6 @@ function loadPlaywright() {
   }
 }
 
-// Marge transparente autour du dessin : le Store veut un dessin de 96 px dans l'icône de 128 px.
 const ICONS = [
   { size: 16, pad: 0, detail: false },
   { size: 32, pad: 1, detail: false },
@@ -34,15 +26,15 @@ const SHOTS = [
   {
     file: '1-vendre.png',
     tab: 'Vendre',
-    title: 'Vends d’abord ce qui rapporte le plus',
-    text: 'Doublons, cartes en pleine hype, cartes que d’autres joueurs cherchent : classés selon ce qu’ils rapportent et leurs chances de partir sous 3 jours. Tes coups de cœur, seulement si tu le veux.',
+    title: "Vends d'abord ce qui rapporte le plus",
+    text: "Doublons, cartes en pleine hype, cartes que d'autres joueurs cherchent : classés selon ce qu'ils rapportent et leurs chances de partir sous 3 jours. Tes coups de cœur, seulement si tu le veux.",
   },
   {
     file: '2-acheter.png',
     tab: 'Acheter',
     budget: 5000,
     title: 'Les bonnes affaires du Marché',
-    text: 'Les titres en vente sous leur prix de revente réaliste, vérifiés sur les ventes récentes : prix d’achat maximum, revente, gain net après la taxe de 5 %.',
+    text: "Les titres en vente sous leur prix de revente réaliste, vérifiés sur les ventes récentes : prix d'achat maximum, revente, gain net après la taxe de 5 %.",
   },
   {
     file: '3-deck.png',
@@ -54,7 +46,7 @@ const SHOTS = [
     file: '4-snep.png',
     tab: 'SNEP',
     title: 'Avant les montées SNEP',
-    text: 'Les singles certifiés Or, Platine ou Diamant dont la carte n’est pas encore montée dans WAX, avec le gain estimé après la montée.',
+    text: "Les singles certifiés Or, Platine ou Diamant dont la carte n'est pas encore montée dans WAX, avec le gain estimé après la montée.",
   },
   {
     file: '5-encheres.png',
@@ -90,7 +82,7 @@ function shotHtml(shot, { icon, panelUrl }) {
       <div class="brand">${icon}<span>WAX Inspector</span></div>
       <h1 style="margin:0;font-size:54px;line-height:1.08;letter-spacing:-.02em;font-weight:800">${shot.title}</h1>
       <p style="margin:0;font-size:23px;line-height:1.45;color:#b3b3b3">${shot.text}</p>
-      <div><span class="tag" style="font-size:17px">Extension non officielle · elle n’achète et ne vend jamais à ta place</span></div>
+      <div><span class="tag" style="font-size:17px">Extension non officielle · elle n'achète et ne vend jamais à ta place</span></div>
     </div>
     <iframe src="${panelUrl}" style="position:absolute;right:96px;top:40px;width:402px;height:720px;border:0;border-radius:12px;background:#121212;box-shadow:0 24px 64px rgba(0,0,0,.6)"></iframe>`,
     { width: 1280, height: 800 },
@@ -113,7 +105,6 @@ const svg = await readFile(out('store/icon.svg'), 'utf8');
 const { server, url } = await startServer(0);
 const browser = await chromium.launch();
 try {
-  // Icônes
   await mkdir(out('extension/icons'), { recursive: true });
   for (const spec of ICONS) {
     const p = await browser.newPage({ viewport: { width: spec.size, height: spec.size }, deviceScaleFactor: 1 });
@@ -123,7 +114,6 @@ try {
     console.log(`extension/icons/icon-${spec.size}.png`);
   }
 
-  // Captures d'écran
   await mkdir(out('store/screenshots'), { recursive: true });
   const brandIcon = iconSvg(svg, { size: 44, pad: 0, detail: true });
   for (const shot of SHOTS) {
@@ -131,7 +121,6 @@ try {
     await p.setContent(shotHtml(shot, { icon: brandIcon, panelUrl: `${url}/dev/preview.html` }));
     const panel = p.frameLocator('iframe');
     if (shot.budget) {
-      // Budget de démonstration plus large que le solde fictif, pour montrer plusieurs résultats.
       await panel.getByRole('tab', { name: 'Réglages' }).click();
       await panel.getByLabel('Budget max (♫)').fill(String(shot.budget));
       await panel.getByRole('button', { name: 'Enregistrer' }).first().click();
@@ -146,7 +135,6 @@ try {
     console.log(`store/screenshots/${shot.file}`);
   }
 
-  // Petite vignette promotionnelle
   const p = await browser.newPage({ viewport: { width: 440, height: 280 }, deviceScaleFactor: 1 });
   await p.setContent(promoHtml({ icon: iconSvg(svg, { size: 64, pad: 0, detail: true }) }));
   await p.screenshot({ path: out('store/promo-440x280.png') });

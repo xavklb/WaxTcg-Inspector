@@ -71,7 +71,6 @@ test('retrouver la bonne carte WAX', () => {
 });
 
 test('cote estimée après la montée (prudente)', () => {
-  // Or : 700 × (0,7 + 0,6 × 0,85) × (0,75 + 0,5 × 0,986) ≈ 1 053
   assert.equal(estimateUpgradedQuote({ rank: 850_000 }, 'or', 9_048_978), 1053);
   assert.equal(estimateUpgradedQuote({ rank: 850_000 }, 'or'), 847); // sans fans connus
   assert.equal(estimateUpgradedQuote({ rank: 0 }, 'diamant', 100), Math.round(9000 * 0.7 * 0.75));
@@ -111,7 +110,6 @@ test('runSnep : dernier lot, cartes pas encore montées d’abord', async () => 
   assert.equal(res.latestCertifiedOn, '2026-11-13');
   assert.equal(res.publishedAt, Date.parse('2026-11-16T13:45:54Z'));
   assert.equal(res.batchSize, 5); // ni l'album, ni le lot du 06/11
-  // 5 titres du dernier lot (ni l'album, ni le lot du 06/11), + 1 recherche par artiste pour l'introuvable.
   assert.equal(calls.filter((p) => p.startsWith('/api/search')).length, 6);
   assert.deepEqual(res.pending.map((p) => p.track.id), ['7200', '7002', '7201']);
   assert.equal(res.pending[0].profit, 760);

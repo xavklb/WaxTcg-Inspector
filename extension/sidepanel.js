@@ -34,8 +34,6 @@ const state = {
   wishSync: { busy: false, message: null, error: null },
 };
 
-// ------------------------------------------------------------------ stockage
-
 const store = {
   async get(key) {
     try {
@@ -48,19 +46,15 @@ const store = {
     try {
       await chrome.storage.local.set({ [key]: value });
     } catch {
-      // stockage indisponible : on garde l'état en mémoire
     }
   },
   async clear() {
     try {
       await chrome.storage.local.clear();
     } catch {
-      // stockage indisponible : rien à effacer
     }
   },
 };
-
-// ------------------------------------------------------------------ DOM
 
 function h(tag, props, ...children) {
   const el = document.createElement(tag);
@@ -126,12 +120,10 @@ function card(track, body, badges = [], { rank = null } = {}) {
 
 const badge = (text, kind = '') => h('span', { class: `badge ${kind}` }, text);
 
-// ------------------------------------------------------------------ vues
-
 function flipCard(r) {
   return card(r.track, [
     row('Acheter', notes(r.buy.price), r.buy.serial ? `n°${r.buy.serial}` : null),
-    row('Prix d’achat max', notes(r.maxBuy)),
+    row("Prix d'achat max", notes(r.maxBuy)),
     row('Revendre à', `~${notes(r.resale)}`, `tu touches ${notes(r.net)}`),
     profitLine(r.profit, r.roi),
     meta([
@@ -154,7 +146,7 @@ function renderBuy(res) {
       `${fmt(res.screened)} pistes`,
       `${res.checked} vérifiées`,
     ].map((t) => h('span', null, t))),
-    good.length ? good.map(flipCard) : h('p', { class: 'empty' }, 'Aucune bonne affaire avec tes réglages pour l’instant.'),
+    good.length ? good.map(flipCard) : h('p', { class: 'empty' }, "Aucune bonne affaire avec tes réglages pour l'instant."),
     rest.length ? h('details', { class: 'rejected' }, h('summary', null, `Écartées après vérification (${rest.length})`), rest.map(flipCard)) : null,
   ];
 }
@@ -193,13 +185,13 @@ function listingCard(r) {
     advice = r.cantBeat
       ? `Un autre vendeur est à ${notes(r.cheapestOther)}, déjà au prix plancher : impossible de passer devant. Attends ou garde-la.`
       : `Un autre vendeur est à ${notes(r.cheapestOther)}. Retire-la et remets-la à ${notes(r.suggested)} (tu toucheras ${notes(r.suggestedNet)}).`;
-    if (!r.cantBeat && r.suggested < r.cheapestOther - 1) advice += ' C’est le prix des dernières ventes : plus bas que lui, elle partira plus vite.';
+    if (!r.cantBeat && r.suggested < r.cheapestOther - 1) advice += " C'est le prix des dernières ventes : plus bas que lui, elle partira plus vite.";
   } else if (r.status === 'high') {
     advice = `Trop chère : les acheteurs ont payé autour de ${notes(r.stats.recentMedian ?? r.quote)} ces derniers jours, elle risque de ne pas partir. Retire-la et remets-la à ${notes(r.suggested)} (tu toucheras ${notes(r.suggestedNet)}).`;
   } else if (r.status === 'low') {
     advice = `Les dernières ventes sont autour de ${notes(r.stats.recentMedian)}. Tu peux la remettre à ${notes(r.suggested)} (tu toucheras ${notes(r.suggestedNet)}).`;
   } else {
-    advice = 'Bien placée : c’est la moins chère, au niveau des ventes récentes.';
+    advice = "Bien placée : c'est la moins chère, au niveau des ventes récentes.";
   }
   const status = { undercut: badge('Dépassée', 'bad'), high: badge('Trop chère', 'bad'), low: badge('Prix bas', 'warn'), ok: badge('OK', 'good') }[r.status];
   return card(
@@ -220,12 +212,12 @@ function saleAdvice(r) {
     case 'recycle':
       return `La vente rapporterait ${notes(r.net)}, pas plus que le recyclage (${notes(r.recycle)}) : recycle-la plutôt.`;
     case 'no-seller':
-      return `Personne n’en vend : mets-la à ${notes(r.price)} (${r.premium === 2 ? 'le maximum autorisé, 2× la cote' : `${String(r.premium).replace('.', ',')}× la cote`}), tu toucheras ${notes(r.net)}.`;
+      return `Personne n'en vend : mets-la à ${notes(r.price)} (${r.premium === 2 ? 'le maximum autorisé, 2× la cote' : `${String(r.premium).replace('.', ',')}× la cote`}), tu toucheras ${notes(r.net)}.`;
     case 'illiquid':
       return `Aucune vente sur 7 jours : mets-la à ${notes(r.price)} et sois patient, ou garde-la.`;
     default: {
       let lead;
-      if (r.cheapestOther == null) lead = `Personne d’autre n’en vend : mets-la au prix des dernières ventes, ${notes(r.price)}.`;
+      if (r.cheapestOther == null) lead = `Personne d'autre n'en vend : mets-la au prix des dernières ventes, ${notes(r.price)}.`;
       else if (r.cantBeat) lead = `Un autre vendeur est déjà au prix plancher (${notes(r.cheapestOther)}) : tu passeras après lui.`;
       else if (r.price === r.cheapestOther - 1) lead = `Passe juste devant le moins cher (${notes(r.cheapestOther)}) à ${notes(r.price)}.`;
       else lead = `Au prix des dernières ventes, ${notes(r.price)}, tu es le moins cher.`;
@@ -236,16 +228,15 @@ function saleAdvice(r) {
   }
 }
 
-/** Gain qui classe la carte : ce que la vente rapporte (de plus que le recyclage pour un doublon) et ses chances. */
 function gainLine(r) {
-  const text = r.duplicates > 0 ? `+${notes(r.gain)} de plus qu’au recyclage` : `+${notes(r.net)} net`;
+  const text = r.duplicates > 0 ? `+${notes(r.gain)} de plus qu'au recyclage` : `+${notes(r.net)} net`;
   return h('div', { class: 'profit num' }, text, h('span', { class: 'muted' }, ` · ~${Math.round(r.chance * 100)} % de chances sous 3 j`));
 }
 
 function saleCard(r, rank = null) {
   const verdicts = {
     recycle: badge('Recycler', 'warn'),
-    'no-seller': badge('Personne n’en vend', 'good'),
+    'no-seller': badge("Personne n'en vend", 'good'),
     illiquid: badge('Peu demandée', 'warn'),
     'sell-fast': badge('Vendre vite', 'bad'),
     sell: badge('Vendre', 'good'),
@@ -254,7 +245,7 @@ function saleCard(r, rank = null) {
   const badges = [
     verdicts[r.verdict] ?? verdicts.sell,
     r.sellIsFavorite ? badge('❤ Coup de cœur', 'bad') : null,
-    r.protectedArtist ? badge('🛡 Artiste protégé', 'bad') : null,
+    r.protectedArtist ? badge(' Artiste protégé', 'bad') : null,
     r.wanted && r.verdict !== 'no-seller' ? badge('Demandée', 'good') : null,
     r.falling && r.verdict !== 'sell-fast' ? badge('Prix en baisse', 'warn') : null,
     r.duplicates > 0 ? badge(`doublon ×${r.duplicates}`) : r.reason === 'hype' ? badge(`hype ×${r.ratio.toFixed(1).replace('.', ',')}`) : null,
@@ -271,20 +262,20 @@ function saleCard(r, rank = null) {
       r.verdict === 'recycle' ? null : gainLine(r),
       meta([
         r.wishes ? `${fmt(r.wishes)} joueur${plural(r.wishes, '', 's')} la souhaite${plural(r.wishes, '', 'nt')}` : null,
-        r.requests ? `${r.requests} annonce${plural(r.requests, '', 's')} « Cherche »` : null,
+        r.requests ? `${r.requests} annonce${plural(r.requests, '', 's')} "Cherche"` : null,
         ...salesMeta(r.stats),
-        r.cheapestOther != null ? `moins cher en vente ${fmt(r.cheapestOther)}` : 'personne d’autre en vente',
+        r.cheapestOther != null ? `moins cher en vente ${fmt(r.cheapestOther)}` : "personne d'autre en vente",
         r.duplicates > 0 ? `recyclage ${fmt(r.recycle)}` : null,
       ]),
       (r.posts ?? []).slice(0, 3).map((p) =>
-        h('p', { class: 'quote-post' }, h('b', null, p.who || 'Un joueur'), ' cherche cette carte', p.at ? ` (${ago(p.at)})` : '', p.note ? ` : « ${p.note} »` : ''),
+        h('p', { class: 'quote-post' }, h('b', null, p.who || 'Un joueur'), ' cherche cette carte', p.at ? ` (${ago(p.at)})` : '', p.note ? ` : "${p.note}"` : ''),
       ),
       h('p', { class: 'advice' }, saleAdvice(r), r.requests ? ` Tu peux aussi ${r.requests > 1 ? 'leur' : 'lui'} proposer un échange depuis WAX FM.` : ''),
       r.sellIsFavorite
         ? h('p', { class: 'reasons' }, `Le n°${r.sellSerial} est en coup de cœur : retire le cœur sur la carte avant de la mettre en vente.`)
         : null,
       r.protectedArtist ? h('p', { class: 'reasons' }, `Tu as protégé ${r.track.artist || 'cet artiste'} : vérifie que tu veux vraiment vendre.`) : null,
-      r.lastCopy ? h('p', { class: 'reasons' }, `Dernier exemplaire : ta valeur de collection baissera d’environ ${notes(r.value ?? r.quote)}.`) : null,
+      r.lastCopy ? h('p', { class: 'reasons' }, `Dernier exemplaire : ta valeur de collection baissera d'environ ${notes(r.value ?? r.quote)}.`) : null,
       r.listedByMe ? h('p', { class: 'reasons' }, `Tu as déjà ${r.listedByMe} annonce${plural(r.listedByMe, '', 's')} sur ce titre (voir Mes annonces).`) : null,
     ],
     badges,
@@ -292,23 +283,21 @@ function saleCard(r, rank = null) {
   );
 }
 
-/** Coups de cœur et artistes protégés : proposés ou non à la vente (réglage enregistré). */
 const LIKED_OPTIONS = [
   {
     key: 'sellFavorites',
     short: 'mes coups de cœur ❤',
     label: 'Proposer mes titres coup de cœur ❤',
-    hint: 'Décoché : une carte dont le numéro à vendre a un cœur n’est jamais proposée. Un doublon sans cœur du même titre peut l’être.',
+    hint: 'Décoché : jamais de numéro avec un cœur (un doublon sans cœur peut passer).',
   },
   {
     key: 'sellProtectedArtists',
-    short: 'mes artistes protégés 🛡',
-    label: 'Proposer les titres de mes artistes protégés 🛡',
-    hint: 'Décoché : aucun titre de ces artistes n’est proposé à la vente.',
+    short: 'mes artistes protégés',
+    label: 'Proposer les titres de mes artistes protégés',
+    hint: "Décoché : aucun titre de ces artistes n'est proposé à la vente.",
   },
 ];
 
-/** Cases à cocher « Me proposer aussi : … », enregistrées dans les réglages. */
 function likedOptions(options, ariaLabel, title = 'Me proposer aussi :') {
   return h(
     'div',
@@ -338,14 +327,13 @@ function likedOptions(options, ariaLabel, title = 'Me proposer aussi :') {
 
 const sellOptions = () => likedOptions(LIKED_OPTIONS, 'Cartes à me proposer à la vente');
 
-/** Cartes que mes réglages ne veulent pas voir proposées (y compris celles écartées avant l'analyse). */
 function likedNote(res) {
   const s = state.settings;
   const liked = res.liked ?? { favorites: 0, protectedArtists: 0 };
   const parts = [];
   if (!s.sellFavorites && liked.favorites) parts.push(`${liked.favorites} carte${plural(liked.favorites, '', 's')} en coup de cœur ❤`);
   if (!s.sellProtectedArtists && liked.protectedArtists) {
-    parts.push(`${liked.protectedArtists} carte${plural(liked.protectedArtists, '', 's')} de tes artistes protégés 🛡`);
+    parts.push(`${liked.protectedArtists} carte${plural(liked.protectedArtists, '', 's')} de tes artistes protégés`);
   }
   const rerun =
     (s.sellFavorites && res.options?.sellFavorites === false && liked.favorites > 0) ||
@@ -354,18 +342,17 @@ function likedNote(res) {
   return h(
     'p',
     { class: 'lead' },
-    parts.length ? `Pas proposées, comme tu l’as choisi : ${parts.join(' et ')}.` : '',
-    rerun ? `${parts.length ? ' ' : ''}Relance l’analyse pour voir les cartes que tu viens d’autoriser.` : '',
+    parts.length ? `Pas proposées, comme tu l'as choisi : ${parts.join(' et ')}.` : '',
+    rerun ? `${parts.length ? ' ' : ''}Relance l'analyse pour voir les cartes que tu viens d'autoriser.` : '',
   );
 }
 
-/** Bouton qui coche les meilleures ventes dans la fenêtre « Vendre / Enchères » du site et remplit leurs prix. */
 function prefillPanel(list, free) {
   const preview = prefillPlan(list, free);
   const favorites = list.filter((r) => r.sellIsFavorite && r.verdict !== 'recycle').length;
   const p = state.prefill;
   const run = async () => {
-    state.prefill = { busy: true, message: 'Relecture des prix du Marché…', error: null };
+    state.prefill = { busy: true, message: 'Relecture des prix du Marché...', error: null };
     render();
     try {
       const { items, skipped } = await buildPrefill(api, list, free, {
@@ -384,14 +371,14 @@ function prefillPanel(list, free) {
         message:
           `${res.filled} carte${plural(res.filled, '', 's')} prête${plural(res.filled, '', 's')} sur WAX, au prix qui a le plus de chances de partir. ` +
           (miss ? `${miss} introuvable${plural(miss, '', 's')} dans la fenêtre du site. ` : '') +
-          (res.noRoom?.length ? `${res.noRoom.length} de plus que tes places d’annonce libres sur WAX. ` : '') +
+          (res.noRoom?.length ? `${res.noRoom.length} de plus que tes places d'annonce libres sur WAX. ` : '') +
           (skipped.length
             ? `${skipped.length} carte${plural(skipped.length, '', 's')} écartée${plural(skipped.length, '', 's')} : à ce prix, ${plural(skipped.length, 'elle rapporterait', 'elles rapporteraient')} moins que le recyclage. `
             : '') +
           (lasts
-            ? `${lasts} ${plural(lasts, 'est ton dernier exemplaire', 'sont tes derniers exemplaires')} : sur WAX, coche « Je ${plural(lasts, 'la', 'les')} vends quand même ». `
+            ? `${lasts} ${plural(lasts, 'est ton dernier exemplaire', 'sont tes derniers exemplaires')} : sur WAX, coche "Je ${plural(lasts, 'la', 'les')} vends quand même". `
             : '') +
-          'Vérifie les prix, puis clique toi-même sur « Tout mettre en vente ».',
+          'Vérifie les prix, puis clique toi-même sur "Tout mettre en vente".',
       };
     } catch (e) {
       state.prefill = { busy: false, message: null, error: e?.message ?? String(e) };
@@ -406,23 +393,17 @@ function prefillPanel(list, free) {
       {
         class: 'btn primary',
         disabled: p.busy || !preview.length || Boolean(state.running),
-        title: 'Coche ces cartes dans « Vendre / Enchères » sur WAX et remplit leurs prix. La mise en vente reste à toi.',
+        title: 'Coche les cartes et remplit les prix sur WAX, tu valides toi-même',
         onclick: run,
       },
-      p.busy ? 'Préremplissage…' : `Préremplir les ${preview.length} meilleure${plural(preview.length, '', 's')} sur WAX`,
+      p.busy ? 'Préremplissage...' : `Préremplir les ${preview.length} meilleure${plural(preview.length, '', 's')} sur WAX`,
     ),
     h(
       'p',
       { class: 'note' },
-      `Ouvre la vente groupée du Marché, coche ces cartes et remplit leurs prix (vente ${PREFILL_HOURS} h), jusqu’à remplir tes ${free} place${plural(free, '', 's')} libre${plural(free, '', 's')}. ` +
-        'Chaque prix est relu au moment de préremplir : 1 ♫ sous l’annonce la moins chère des autres joueurs, sans dépasser le prix des dernières ventes (si les autres sont trop chers, tu passes nettement devant). ' +
-        'Rien n’est mis en vente : tu vérifies et tu cliques sur « Tout mettre en vente ».',
-      preview.length < free
-        ? ` Parmi les cartes vérifiées, seulement ${preview.length} vente${plural(preview.length, '', 's')} rapporte${plural(preview.length, '', 'nt')} plus que le recyclage.`
-        : '',
-      favorites
-        ? ` ${favorites} carte${plural(favorites, '', 's')} en coup de cœur ${plural(favorites, 'reste', 'restent')} à vendre depuis ${plural(favorites, 'sa', 'leur')} fiche.`
-        : '',
+      `${free} place${plural(free, '', 's')} libre${plural(free, '', 's')}, vente de ${PREFILL_HOURS} h. Prix : 1 ♫ sous le moins cher, plafonné aux dernières ventes.`,
+      preview.length < free ? ` Seulement ${preview.length} rentable${plural(preview.length, '', 's')} pour l'instant.` : '',
+      favorites ? ` ${favorites} en coup de cœur à vendre à la main.` : '',
     ),
     p.message ? h('p', { class: 'lead' }, p.message) : null,
     p.error ? h('p', { class: 'error' }, p.error) : null,
@@ -431,7 +412,7 @@ function prefillPanel(list, free) {
 
 function toSellSection(res) {
   if (!res.toSell) {
-    return h('p', { class: 'empty' }, 'Relance l’analyse : les ventes sont maintenant classées de la plus intéressante à la moins intéressante.');
+    return h('p', { class: 'empty' }, "Relance l'analyse.");
   }
   const s = state.settings;
   const hidden = (r) => (!s.sellFavorites && r.sellIsFavorite) || (!s.sellProtectedArtists && r.protectedArtist);
@@ -446,8 +427,8 @@ function toSellSection(res) {
           'p',
           { class: 'lead' },
           free > 0
-            ? `Il te reste ${free} place${plural(free, '', 's')} d’annonce sur ${res.maxOpen} : commence par le haut de la liste.`
-            : `Tes ${res.maxOpen} places d’annonce sont prises : attends une vente, ou retire une annonce qui rapporte moins que le haut de cette liste.`,
+            ? `Il te reste ${free} place${plural(free, '', 's')} d'annonce sur ${res.maxOpen} : commence par le haut de la liste.`
+            : `Tes ${res.maxOpen} places sont prises, attends une vente ou retire une annonce.`,
           res.candidates > res.checked ? ` Les ${res.checked} cartes les plus prometteuses sur ${res.candidates} ont été vérifiées.` : '',
         )
       : null,
@@ -455,7 +436,7 @@ function toSellSection(res) {
     free > 0 && prefillPlan(visible, free).length ? prefillPanel(visible, free) : null,
     sell.length
       ? sell.map((r, i) => saleCard(r, i + 1))
-      : h('p', { class: 'empty' }, 'Ni doublon, ni carte en pleine hype, ni carte demandée à vendre dans ta collection.'),
+      : h('p', { class: 'empty' }, "Rien à vendre pour l'instant."),
     recycle.length ? h('details', { class: 'rejected' }, h('summary', null, `Mieux vaut recycler (${recycle.length})`), recycle.map((r) => saleCard(r))) : null,
   ];
 }
@@ -466,7 +447,7 @@ function othersWanted(res) {
   return h(
     'details',
     { class: 'rejected' },
-    h('summary', null, `Les plus souhaitées du Marché, que tu n’as pas (${others.length})`),
+    h('summary', null, `Les plus souhaitées du Marché, que tu n'as pas (${others.length})`),
     h(
       'div',
       { class: 'sheet' },
@@ -474,7 +455,7 @@ function othersWanted(res) {
         h(
           'div',
           { class: 'row' },
-          h('span', { class: 'k' }, `${o.track.title} – ${o.track.artist}`),
+          h('span', { class: 'k' }, `${o.track.title} - ${o.track.artist}`),
           h('span', { class: 'v num' }, `${fmt(o.wishes)} souhaits · ${o.marketBest != null ? `dès ${notes(o.marketBest)}` : 'aucune en vente'}`),
         ),
       ),
@@ -496,7 +477,6 @@ async function copyText(text, textarea) {
   }
 }
 
-/** Annonce de mes ventes à copier dans le chat du label (jamais envoyée par l'extension). */
 function announcePanel(res) {
   const listings = res.listings.map((r) => ({
     title: r.track?.title,
@@ -543,7 +523,7 @@ function announcePanel(res) {
 
   const update = () => {
     const { messages, total } = splitAnnouncements(listings, { ...state.announce, perMessage: perMessage() });
-    summary.textContent = `${total} titre${total > 1 ? 's' : ''} en vente → ${messages.length} message${messages.length > 1 ? 's' : ''} à envoyer l’un après l’autre`;
+    summary.textContent = `${total} titre${total > 1 ? 's' : ''} en vente → ${messages.length} message${messages.length > 1 ? 's' : ''} à envoyer l'un après l'autre`;
     list.replaceChildren(...messages.map((m, i) => messageView(m, i, messages.length)));
   };
   const save = () => {
@@ -585,7 +565,7 @@ function announcePanel(res) {
     h(
       'p',
       { class: 'note' },
-      'L’extension n’envoie rien : colle chaque message dans Social → Discussion du label et envoie-le toi-même (le chat accepte un message toutes les 4 secondes). Le format se règle dans Réglages.',
+      'À coller dans le chat du label (1 message toutes les 4 s max). Format modifiable dans les réglages.',
     ),
   );
 }
@@ -596,7 +576,7 @@ function renderSell(res) {
       `Annonces ${res.openCount}/${res.maxOpen}`,
       res.collectionValue != null ? `Collection ${fmt(res.collectionValue)}` : null,
       res.rank != null ? `Rang ${fmt(res.rank)} / ${fmt(res.players)}` : null,
-      res.wantPosts != null ? `${res.wantPosts} annonce${plural(res.wantPosts, '', 's')} « Cherche » sur WAX FM` : null,
+      res.wantPosts != null ? `${res.wantPosts} annonce${plural(res.wantPosts, '', 's')} "Cherche" sur WAX FM` : null,
     ].filter(Boolean).map((t) => h('span', null, t))),
     toSellSection(res),
     h(
@@ -614,7 +594,6 @@ function renderSell(res) {
   ];
 }
 
-/** Donnée qui décide d'une question : « 8,2 M fans », « 1994 », « 3:25 », « 861 ♫ », « Diamant ». */
 function factText(fact) {
   if (!fact) return null;
   switch (fact.kind) {
@@ -701,7 +680,7 @@ function renderDeck(res) {
     h(
       'p',
       { class: 'advice' },
-      same ? 'C’est déjà ton deck actuel : rien à changer.' : 'Pour l’appliquer : Face to Face → Modifier le deck, puis Valider le deck.',
+      same ? "C'est déjà ton deck actuel : rien à changer." : "Pour l'appliquer : Face to Face → Modifier le deck, puis Valider le deck.",
     ),
     res.best.cards.map(deckCard),
     h('h2', { class: 'section' }, 'Quelle carte poser selon le critère'),
@@ -722,17 +701,13 @@ function renderDeck(res) {
     h(
       'p',
       { class: 'note' },
-      'Force = note moyenne attendue par manche, bonus de thème moyen compris. Chaque note (0 à 100) compare tes cartes entre elles sur la donnée de la question : ' +
-        'popularité Deezer du son, fans de l’artiste, cote, année, durée, rareté. ',
-      res.fansSource === 'approx'
-        ? 'Fans approchés par le titre le plus populaire de l’artiste (les vrais chiffres n’ont pas pu être lus). '
-        : `Fans réels des artistes, lus ${ago(res.fansAt)} (relus une fois par jour). `,
-      'Le jeu calcule les vraies notes de son côté : sers-t’en comme d’un guide.',
+      'Force = note moyenne par manche (0 à 100). ',
+      res.fansSource === 'approx' ? 'Fans estimés. ' : `Fans lus ${ago(res.fansAt)}. `,
+      'Le jeu calcule ses propres notes, à prendre comme une indication.',
     ),
   ];
 }
 
-/** Lecture du site public du SNEP (permission d'hôte snepmusique.com, lecture seule). */
 async function fetchSnepText(url) {
   if (!String(url).startsWith('https://snepmusique.com/')) throw new Error(`Adresse non autorisée : ${url}`);
   const res = await fetch(url, { credentials: 'omit' });
@@ -750,14 +725,14 @@ function upgradeCard(r) {
     r.track,
     [
       row('Acheter', r.buy != null ? `dès ${notes(r.buy)}` : 'aucune en vente', r.listings ? `${r.listings} en vente` : null),
-      row('Après la montée', r.expected != null ? `≥ ~${notes(r.expected)}` : '—', r.net != null ? `tu touches ${notes(r.net)}` : null),
+      row('Après la montée', r.expected != null ? `≥ ~${notes(r.expected)}` : '-', r.net != null ? `tu touches ${notes(r.net)}` : null),
       r.profit != null ? profitLine(r.profit, r.buy ? r.profit / r.buy : 0) : null,
       meta([
         `certifié ${r.cert.level} (constat du ${frDay(r.cert.certifiedOn)})`,
         r.quote != null ? `cote actuelle ${fmt(r.quote)}` : null,
         `${r.sales7d} vente${r.sales7d > 1 ? 's' : ''} / 7 j`,
       ]),
-      r.buy == null ? h('p', { class: 'reasons' }, 'Personne n’en vend pour l’instant : surveille le Marché, ou garde-la si tu l’as déjà.') : null,
+      r.buy == null ? h('p', { class: 'reasons' }, "Personne n'en vend pour l'instant.") : null,
       r.buy != null && !r.affordable ? h('p', { class: 'reasons' }, `Au-dessus de ton budget (${notes(r.buy)}).`) : null,
     ],
     [badge(`${label(r.from)} → ${label(r.to)}`, 'good'), r.multiple ? badge(`×${r.multiple.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}`) : null].filter(Boolean),
@@ -786,14 +761,14 @@ function renderSnep(res) {
       : h(
           'p',
           { class: 'empty' },
-          'Toutes les cartes du dernier lot SNEP sont déjà montées dans WAX. Le prochain lot sort en général le lundi après-midi : relance l’analyse à ce moment-là.',
+          'Tout le dernier lot SNEP est déjà monté. Prochain lot le lundi après-midi en général.',
         ),
     res.already.length
       ? h(
           'details',
           { class: 'rejected' },
           h('summary', null, `Déjà montées dans WAX (${res.already.length})`),
-          compactList(res.already.map((a) => [`${a.track.title} – ${a.track.artist}`, RARITY[a.track.rarity]?.label ?? a.track.rarity])),
+          compactList(res.already.map((a) => [`${a.track.title} - ${a.track.artist}`, RARITY[a.track.rarity]?.label ?? a.track.rarity])),
         )
       : null,
     res.unmatched.length
@@ -801,52 +776,47 @@ function renderSnep(res) {
           'details',
           { class: 'rejected' },
           h('summary', null, `Introuvables dans WAX (${res.unmatched.length})`),
-          compactList(res.unmatched.map((c) => [`${c.title} – ${c.artist}`, c.level])),
+          compactList(res.unmatched.map((c) => [`${c.title} - ${c.artist}`, c.level])),
         )
       : null,
     h(
       'p',
       { class: 'note' },
-      'Le SNEP publie ses certifications le lundi après-midi ; WAX les a appliquées de 12 h à 3 jours après (novembre 2026). ' +
-        'À la montée, la cote repart du niveau de la nouvelle rareté (×1,6 à ×6 sur les exemples observés). ' +
-        '« Après la montée » est une estimation prudente, d’après la formule de cote de départ du jeu.',
+      'SNEP le lundi, montée dans WAX 12 h à 3 j après. "Après la montée" = estimation basse.',
     ),
   ];
 }
-
-// ------------------------------------------------------------------ Échanges
 
 const TRADE_OPTIONS = [
   {
     key: 'tradeLastCopies',
     short: 'mes cartes en un seul exemplaire',
-    hint: 'Coché : tes cartes sans doublon peuvent être proposées (tu ne les auras plus). Décoché : seulement tes doublons, tu gardes toujours un exemplaire.',
+    hint: 'Décoché : seulement les doublons.',
   },
   {
     key: 'tradeLikedArtists',
-    short: 'mes artistes likés ♥ et protégés 🛡',
-    hint: 'Décoché : aucun titre de tes artistes likés ou protégés n’est proposé dans un échange.',
+    short: 'mes artistes likés et protégés',
+    hint: "Décoché : aucun titre de ces artistes.",
   },
   {
     key: 'tradeLikedSongs',
     short: 'mes sons en coup de cœur ❤',
-    hint: 'Décoché : aucun titre où tu as un coup de cœur n’est proposé. Coché : un doublon sans cœur peut l’être, jamais le numéro en cœur.',
+    hint: 'Le numéro avec le cœur reste toujours chez toi.',
   },
 ];
 
 const TRADE_SOURCES = [
   { key: 'tradeFromChat', short: 'le chat du label', hint: 'Les joueurs qui ont écrit récemment dans le chat de ton label.' },
-  { key: 'tradeFromWall', short: 'le mur WAX FM', hint: 'Les joueurs qui ont publié une annonce « Cherche » ou « Échange » sur le mur WAX FM.' },
+  { key: 'tradeFromWall', short: 'le mur WAX FM', hint: 'Annonces Cherche / Échange' },
   {
     key: 'tradeFromOwners',
     short: 'les possesseurs de mes souhaits',
-    hint: 'Les joueurs qui ont une carte de ta liste de souhaits (1 requête par carte souhaitée, 50 au plus).',
+    hint: '1 requête par carte souhaitée (50 max)',
   },
 ];
 const SOURCE_LABELS = { chat: 'chat du label', wall: 'WAX FM', owners: 'a tes souhaits' };
 const SOURCE_TITLES = { chat: 'Chat du label', wall: 'Mur WAX FM', owners: 'Possesseurs de tes souhaits' };
 
-/** Échanges groupés par source, dans l'ordre chat → mur WAX FM → possesseurs, numérotés à la suite. */
 function tradeGroups(trades) {
   const out = [];
   let rank = 0;
@@ -867,15 +837,9 @@ const tradeOptions = () => [
   wishPanel(),
 ];
 
-// ------------------------------------------------------------------ Liste de souhaits
-
 let wishStop = false;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/**
- * Ajoute à ma liste de souhaits les cartes de mes artistes likés que je n'ai pas (au plus `wishAddMax` par passage),
- * avec le bouton « Me prévenir si en vente » de leur fiche, sur le site. S'arrête à la vérification « Es-tu humain ? ».
- */
 async function syncLikedWishes(report) {
   wishStop = false;
   const found = await findLikedWishes(api, {
@@ -889,7 +853,7 @@ async function syncLikedWishes(report) {
   try {
     for (const [i, t] of todo.entries()) {
       if (wishStop) break;
-      report(`Liste de souhaits : ${t.title} (${i + 1}/${todo.length})…`);
+      report(`Liste de souhaits : ${t.title} (${i + 1}/${todo.length})...`);
       const r = await api.wishCard(t.id);
       if (r.humanCheck) {
         out.humanCheck = true;
@@ -908,12 +872,12 @@ async function syncLikedWishes(report) {
 }
 
 function wishSummary(r) {
-  if (!r.liked) return 'Tu n’as pas encore d’artiste liké.';
+  if (!r.liked) return "Tu n'as pas encore d'artiste liké.";
   const left = r.missing - r.done;
   return [
-    r.missing ? `${r.added} carte${plural(r.added, '', 's')} ajoutée${plural(r.added, '', 's')} à ta liste de souhaits.` : 'Toutes les cartes de tes artistes likés sont déjà dans ton classeur ou ta liste de souhaits.',
+    r.missing ? `${r.added} carte${plural(r.added, '', 's')} ajoutée${plural(r.added, '', 's')} à ta liste de souhaits.` : 'Rien à ajouter.',
     left > 0 ? `Encore ${left} à ajouter : relance pour continuer.` : '',
-    r.humanCheck ? 'Le site demande « Es-tu humain ? » : réponds-y dans l’onglet WAX, puis relance.' : '',
+    r.humanCheck ? 'Vérification "Es-tu humain ?" sur WAX : réponds-y puis relance.' : '',
     r.errors.length ? `${r.errors.length} refusée${plural(r.errors.length, '', 's')} : ${r.errors.slice(0, 2).join(' · ')}` : '',
   ]
     .filter(Boolean)
@@ -923,7 +887,7 @@ function wishSummary(r) {
 function wishPanel() {
   const w = state.wishSync;
   const run = async () => {
-    state.wishSync = { busy: true, message: 'Recherche des cartes de tes artistes likés…', error: null };
+    state.wishSync = { busy: true, message: 'Recherche des cartes de tes artistes likés...', error: null };
     render();
     try {
       api.reset();
@@ -951,7 +915,7 @@ function wishPanel() {
             {
               class: 'btn small',
               disabled: Boolean(state.running),
-              title: `Ajoute les cartes de tes artistes likés que tu n’as pas (${state.settings.wishAddMax} au plus par passage), avec le bouton « Me prévenir si en vente » de leur fiche sur WAX.`,
+              title: `${state.settings.wishAddMax} cartes max par passage`,
               onclick: run,
             },
             'Ajouter les cartes de mes artistes likés',
@@ -962,7 +926,7 @@ function wishPanel() {
         {
           key: 'autoWishLiked',
           short: 'avant chaque analyse des échanges',
-          hint: 'Ajoute d’abord à ta liste de souhaits les cartes de tes artistes likés que tu n’as pas, puis cherche les échanges.',
+          hint: 'Ajoute les cartes manquantes avant de chercher les échanges',
         },
       ],
       'Ajout automatique à ma liste de souhaits',
@@ -979,9 +943,9 @@ function tradeLine(c, liked = false) {
     null,
     h('span', { class: 'chip', style: { '--rc': RARITY[c.track.rarity]?.color ?? '#888' } }, RARITY[c.track.rarity]?.label ?? '?'),
     h('span', { class: 'trade-title' }, c.track.title, h('span', { class: 'artist' }, ` · ${c.track.artist ?? ''}`)),
-    liked && c.likedArtist ? h('span', { title: 'Artiste liké ou protégé' }, ' ♥') : null,
+    liked && c.likedArtist ? h('span', { title: 'Artiste liké ou protégé' }, '') : null,
     liked && c.likedSong ? h('span', { title: 'Titre avec un coup de cœur (le numéro en cœur reste chez toi)' }, ' ❤') : null,
-    liked && c.last ? h('span', { class: 'badge warn', title: 'Ton seul exemplaire : tu ne l’auras plus' }, 'dernier') : null,
+    liked && c.last ? h('span', { class: 'badge warn', title: "Ton seul exemplaire : tu ne l'auras plus" }, 'dernier') : null,
     h('span', { class: 'num muted' }, notes(c.value)),
   );
 }
@@ -1013,8 +977,8 @@ function tradeCard(t, rank) {
       h('div', { class: 'titles' }, h('strong', null, t.who), h('span', { class: 'artist' }, t.lastAt ? `actif ${ago(t.lastAt)}` : '')),
       h(
         'button',
-        { class: 'btn primary small', title: 'Ouvre « Nouvel échange » déjà rempli sur WAX. Tu l’envoies toi-même.', onclick: () => openTrade(t) },
-        'Préparer l’échange',
+        { class: 'btn primary small', title: 'Ouvre "Nouvel échange" déjà rempli sur WAX. Tu l\'envoies toi-même.', onclick: () => openTrade(t) },
+        "Préparer l'échange",
       ),
     ),
     h('div', { class: 'meta' }, [
@@ -1025,15 +989,14 @@ function tradeCard(t, rank) {
     ]),
     h('div', { class: 'trade-side' }, h('span', { class: 'k' }, `Tu donnes · ${notes(d.giveValue)}`), h('ul', null, d.give.map((c) => tradeLine(c, true)))),
     h('div', { class: 'trade-side' }, h('span', { class: 'k' }, `Tu reçois · ${notes(d.wantValue)}`), h('ul', null, d.want.map((c) => tradeLine(c)))),
-    t.lastText ? h('p', { class: 'note' }, `Dernier message : « ${t.lastText.slice(0, 140)} »`) : null,
+    t.lastText ? h('p', { class: 'note' }, `Dernier message : "${t.lastText.slice(0, 140)}"`) : null,
     opened && state.tradeOpen.error ? h('p', { class: 'error' }, state.tradeOpen.error) : null,
     opened && !state.tradeOpen.error
-      ? h('p', { class: 'lead' }, 'Échange prêt sur WAX : vérifie-le, ajoute des Mélodies si besoin, puis clique sur « Envoyer la proposition ».')
+      ? h('p', { class: 'lead' }, "C'est prêt sur WAX, plus qu'à envoyer.")
       : null,
   );
 }
 
-/** Ce qui n'a pas été lu cette fois, et pourquoi. */
 function tradeReadNotes(res) {
   const notesList = [];
   if (res.commonCards) {
@@ -1052,7 +1015,7 @@ function tradeReadNotes(res) {
     );
   }
   if (res.remaining) {
-    notesList.push(`Encore ${fmt(res.remaining)} joueur${plural(res.remaining, '', 's')} à lire : relance l’analyse pour lire les suivants.`);
+    notesList.push(`Encore ${fmt(res.remaining)} joueur${plural(res.remaining, '', 's')} à lire : relance l'analyse pour lire les suivants.`);
   }
   if (!notesList.length) return null;
   return h(
@@ -1065,7 +1028,7 @@ function tradeReadNotes(res) {
           {
             class: 'btn small',
             disabled: Boolean(state.running),
-            title: 'Oublie les joueurs déjà lus : la prochaine analyse repart des plus prometteurs.',
+            title: 'Relit tout le monde',
             onclick: async () => {
               await store.set('tradeMemory', null);
               start('trades');
@@ -1093,36 +1056,36 @@ function renderTrades(res) {
       `${res.giveable} carte${plural(res.giveable, '', 's')} échangeable${plural(res.giveable, '', 's')}`,
       `${res.wishes} souhait${plural(res.wishes, '', 's')}`,
     ].map((t) => h('span', null, t))),
-    found.length ? h('p', { class: 'note' }, `Joueurs trouvés : ${found.join(', ')} (un joueur peut venir de plusieurs sources).`) : null,
+    found.length ? h('p', { class: 'note' }, `Trouvés : ${found.join(', ')}.`) : null,
     tradeReadNotes(res),
-    res.noLabel ? h('p', { class: 'note' }, 'Tu n’as pas encore de label : pas de chat à lire.') : null,
-    rerun ? h('p', { class: 'lead' }, 'Relance l’analyse pour appliquer tes nouveaux choix.') : null,
+    res.noLabel ? h('p', { class: 'note' }, "Tu n'as pas encore de label : pas de chat à lire.") : null,
+    rerun ? h('p', { class: 'lead' }, "Relance l'analyse pour appliquer tes nouveaux choix.") : null,
     h('h2', { class: 'section' }, `Échanges possibles (${res.trades.length})`),
     res.trades.length
       ? h(
           'p',
           { class: 'lead' },
-          'Chacun cherche certaines de tes cartes et a des cartes de ta liste de souhaits. « Préparer l’échange » ouvre « Nouvel échange » déjà rempli sur WAX (la page se recharge) : tu vérifies et tu l’envoies toi-même. Valeurs à la cote.',
+          "Valeurs à la cote. La page WAX se recharge quand tu prépares un échange.",
         )
       : h(
           'p',
           { class: 'empty' },
           !res.wishes
-            ? 'Ta liste de souhaits est vide : ajoute des cartes (« Me prévenir si en vente » sur leur fiche) pour trouver des échanges.'
-            : 'Aucun joueur trouvé ne cherche tes cartes tout en ayant une carte de ta liste de souhaits.',
+            ? 'Ta liste de souhaits est vide.'
+            : 'Aucun échange trouvé.',
         ),
     res.inProgress
       ? h(
           'p',
           { class: 'note' },
-          `${res.inProgress} joueur${plural(res.inProgress, '', 's')} avec un échange déjà en cours sur WAX : pas ${plural(res.inProgress, 'reproposé', 'reproposés')}, d’autres joueurs sont lus à la place. Les cartes que tu as déjà promises ne sont pas redonnées.`,
+          `${res.inProgress} échange${plural(res.inProgress, '', 's')} déjà en cours, ignoré${plural(res.inProgress, '', 's')}.`,
         )
       : null,
     res.unbalanced
       ? h(
           'p',
           { class: 'note' },
-          `${res.unbalanced} autre${plural(res.unbalanced, '', 's')} joueur${plural(res.unbalanced, '', 's')} ${plural(res.unbalanced, 'a', 'ont')} des cartes à échanger avec toi, mais un côté vaudrait plus de 1,5 fois l’autre : le site refuserait l’échange.`,
+          `${res.unbalanced} échange${plural(res.unbalanced, '', 's')} trop déséquilibré${plural(res.unbalanced, '', 's')} (> 1,5x), refusé${plural(res.unbalanced, '', 's')} par le site.`,
         )
       : null,
     tradeGroups(res.trades),
@@ -1145,20 +1108,20 @@ function renderTrades(res) {
 const VIEWS = {
   buy: {
     label: 'Acheter',
-    intro: 'Titres en vente sous leur prix de revente réaliste, vérifiés sur les ventes récentes. Tu achètes toi-même sur le site.',
+    intro: 'Cartes en vente sous leur prix de revente.',
     run: runBuy,
     render: renderBuy,
   },
   auctions: {
     label: 'Enchères',
-    intro: 'Enchères (Or et plus) qui se terminent bientôt sous leur valeur de revente, avec ta mise maximale.',
+    intro: 'Enchères qui finissent bientôt sous leur valeur.',
     run: runAuctions,
     render: renderAuctions,
   },
   sell: {
     label: 'Vendre',
     intro:
-      'Tes cartes à vendre, de la plus intéressante à la moins intéressante : ce que la vente rapporte, ses chances de partir sous 3 jours et la demande des joueurs. Puis tes annonces dépassées ou trop basses.',
+      'Tes cartes à vendre en premier, et tes annonces à corriger.',
     controls: sellOptions,
     run: runSell,
     render: renderSell,
@@ -1166,20 +1129,20 @@ const VIEWS = {
   trades: {
     label: 'Échanges',
     intro:
-      'Les joueurs du chat de ton label, du mur WAX FM ou qui possèdent tes souhaits, qui cherchent tes cartes et ont des cartes de ta liste de souhaits. Pour chacun, l’échange équilibré où tu reçois le plus (5 cartes au plus de chaque côté).',
+      'Joueurs qui ont des cartes de ta liste et qui cherchent les tiennes.',
     controls: tradeOptions,
     run: runTrades,
     render: renderTrades,
   },
   deck: {
     label: 'Deck',
-    intro: 'Face to Face : le deck de 5 cartes qui couvre le mieux les 9 critères (20 points au plus, 2 cartes par artiste), et la carte à poser pour chaque critère.',
+    intro: 'Meilleur deck Face to Face avec ta collection.',
     run: runDeck,
     render: renderDeck,
   },
   snep: {
     label: 'SNEP',
-    intro: 'Cartes certifiées par le SNEP mais pas encore montées dans WAX. Achète-les avant la montée : leur cote repart alors du niveau de la nouvelle rareté.',
+    intro: 'Cartes certifiées par le SNEP pas encore montées dans WAX.',
     run: runSnep,
     render: renderSnep,
   },
@@ -1189,21 +1152,21 @@ const FIELDS = [
   { key: 'budget', label: 'Budget max (♫)', hint: '0 = toutes tes Mélodies', step: 10 },
   { key: 'minProfit', label: 'Gain net minimum (♫)', step: 5 },
   { key: 'minRoi', label: 'Rendement minimum (%)', step: 1, percent: true },
-  { key: 'minSales7d', label: 'Ventes minimum du titre sur 7 jours', hint: 'Évite les cartes qu’on n’arrive pas à revendre', step: 1 },
+  { key: 'minSales7d', label: 'Ventes minimum du titre sur 7 jours', hint: "Évite les cartes qu'on n'arrive pas à revendre", step: 1 },
   { key: 'maxDetails', label: 'Cartes vérifiées par analyse', hint: '1 requête par carte, 50 au plus', step: 1 },
   { key: 'delayMs', label: 'Pause entre deux requêtes (ms)', hint: `${MIN_DELAY_MS} ms au moins`, step: 100 },
-  { key: 'hypeRatio', label: 'Seuil « hype » (× cote de base de la rareté)', step: 0.5 },
+  { key: 'hypeRatio', label: 'Seuil "hype" (× cote de base de la rareté)', step: 0.5 },
   { key: 'auctionHorizonMin', label: 'Enchères qui finissent dans (minutes)', step: 5 },
   { key: 'maxTradeProfiles', label: 'Échanges : profils lus par analyse', hint: '1 requête par joueur, 100 au plus', step: 1 },
   {
     key: 'tradeRecheckHours',
     label: 'Échanges : relire un profil sans échange après (heures)',
-    hint: 'Entre-temps, les analyses suivantes lisent d’autres joueurs',
+    hint: "Entre-temps, les analyses suivantes lisent d'autres joueurs",
     step: 1,
   },
   { key: 'wishAddMax', label: 'Souhaits : cartes ajoutées par passage', hint: 'Une fiche ouverte par carte, 2 à 4 s chacune', step: 5 },
-  { key: 'tradeOwnersMinWishes', label: 'Échanges : possesseurs avec au moins … de mes souhaits', step: 1 },
-  { key: 'tradeOwnersMaxPerCard', label: 'Échanges : ignorer une carte souhaitée au-delà de … possesseurs', hint: 'Une carte très courante noie les autres', step: 50 },
+  { key: 'tradeOwnersMinWishes', label: 'Échanges : possesseurs avec au moins ... de mes souhaits', step: 1 },
+  { key: 'tradeOwnersMaxPerCard', label: 'Échanges : ignorer une carte souhaitée au-delà de ... possesseurs', hint: 'Une carte très courante noie les autres', step: 50 },
 ];
 
 function settingsView() {
@@ -1263,7 +1226,7 @@ function settingsView() {
 
 const ANNOUNCE_FIELDS = [
   { key: 'header', label: 'Format du message', hint: `Champs : ${ANNOUNCE_PLACEHOLDERS.header.join(' ')} ({page}/{pages} = numéro du message)` },
-  { key: 'item', label: 'Format d’un titre', hint: `Champs : ${ANNOUNCE_PLACEHOLDERS.item.join(' ')}` },
+  { key: 'item', label: "Format d'un titre", hint: `Champs : ${ANNOUNCE_PLACEHOLDERS.item.join(' ')}` },
   { key: 'separator', label: 'Séparateur entre les titres' },
 ];
 
@@ -1324,7 +1287,6 @@ function announceSettingsView() {
   return form;
 }
 
-/** Tout ce que l'extension garde est dans le navigateur ; un bouton l'efface. */
 function dataView() {
   const done = state.dataCleared;
   state.dataCleared = false;
@@ -1335,7 +1297,7 @@ function dataView() {
     h(
       'p',
       { class: 'lead' },
-      'Tout reste dans ce navigateur : tes réglages, tes dernières analyses et les fans des artistes (relus une fois par jour). L’extension n’envoie rien ailleurs.',
+      'Tout est stocké dans ce navigateur.',
     ),
     h(
       'div',
@@ -1355,7 +1317,7 @@ function dataView() {
             render();
           },
         },
-        'Effacer les données de l’extension',
+        "Effacer les données de l'extension",
       ),
       done ? h('span', { class: 'progress' }, 'Données effacées.') : null,
     ),
@@ -1382,7 +1344,6 @@ function runView(tab) {
   ];
 }
 
-/** Solde : en direct depuis la page WAX si elle est ouverte, sinon celui de la dernière analyse. */
 function walletView() {
   const live = state.liveWallet;
   const w = live ?? Object.values(state.results).filter(Boolean).sort((a, b) => b.at - a.at)[0]?.wallet;
@@ -1435,7 +1396,7 @@ function footer() {
   return h(
     'footer',
     { class: 'foot' },
-    `L’extension n’achète et ne vend jamais à ta place. ${state.requests} requête${state.requests > 1 ? 's' : ''} depuis l’ouverture du panneau. `,
+    `L'extension n'achète et ne vend jamais à ta place. ${state.requests} requête${state.requests > 1 ? 's' : ''} depuis l'ouverture du panneau. `,
     'Les règles de WAX interdisent les scripts : analyse avec modération.',
   );
 }
@@ -1444,12 +1405,10 @@ function render() {
   app.replaceChildren(header(), h('main', { class: 'panel' }, state.tab === 'settings' ? settingsView() : runView(state.tab)), footer());
 }
 
-// ------------------------------------------------------------------ actions
-
 async function start(tab) {
   state.running = tab;
   state.error = null;
-  state.progress = 'Démarrage…';
+  state.progress = 'Démarrage...';
   api.reset();
   api.delayMs = state.settings.delayMs;
   render();
@@ -1459,7 +1418,6 @@ async function start(tab) {
     if (el) el.textContent = msg;
   };
   try {
-    // Échanges : d'abord compléter ma liste de souhaits avec les cartes de mes artistes likés, si je l'ai choisi.
     if (tab === 'trades' && state.settings.autoWishLiked) {
       try {
         state.wishSync = { busy: false, message: wishSummary(await syncLikedWishes(progress)), error: null };
@@ -1496,12 +1454,10 @@ async function init() {
   state.announce = normalizeAnnounce(await store.get('announce'));
   state.results = (await store.get('results')) ?? {};
   render();
-  // Solde en direct : la page WAX l'envoie à chaque changement ; on lui demande la valeur actuelle à l'ouverture.
   try {
     const tab = await api.findTab();
     setLiveWallet(await chrome.tabs.sendMessage(tab.id, { type: 'wax-inspector:wallet?' }));
   } catch {
-    // pas d'onglet WAX ouvert (ou pas encore rechargé) : solde de la dernière analyse
   }
 }
 

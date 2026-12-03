@@ -1,5 +1,3 @@
-// Données de démonstration (titres et artistes inventés) au format de l'API WAX.
-// Servent aux tests (test/runs.test.js) et à l'aperçu du panneau (dev/preview.html).
 import { RARITIES, RARITY } from '../extension/lib/constants.js';
 import { allowedRange } from '../extension/lib/analysis.js';
 import { normalizeName } from '../extension/lib/snep.js';
@@ -70,9 +68,6 @@ function addSpec({ id, rarity, title, artist, quote, best, sellers = 3, recent =
   return spec;
 }
 
-// ---------------------------------------------------------------- Marché
-
-// Chaque motif : prix le plus bas (× cote) et nombre de ventes sur 7 jours.
 const PATTERNS = [
   { ratio: 0.76, recent: 9 }, // bonne affaire qui se revend
   { ratio: 0.8, recent: 1 }, // pas chère mais ne se vend pas
@@ -93,8 +88,6 @@ for (const rarity of RARITIES) {
   }
 }
 
-// ---------------------------------------------------------------- Mes annonces
-
 const MY_LISTINGS = [
   { id: 90001, trackId: '7100', price: 3400, status: 'open', expiresAt: NOW + 30 * H, closedAt: null },
   { id: 90002, trackId: '7101', price: 980, status: 'open', expiresAt: NOW + 4 * H, closedAt: null },
@@ -109,8 +102,6 @@ addSpec({ id: 7100, rarity: 'platine', title: 'Téléphone rouge', artist: 'Mist
 addSpec({ id: 7101, rarity: 'or', title: 'Dernier métro', artist: 'Kalia', quote: 1000, best: 1100, sellers: 2, recent: 6, mine: mineOf('7101') });
 addSpec({ id: 7102, rarity: 'hit', title: 'Sans filtre', artist: 'Vega', quote: 300, best: 340, sellers: 1, recent: 7, mine: mineOf('7102') });
 
-// ---------------------------------------------------------------- Ma collection
-
 const fallingHistory = [300, 310, 320, 330, 345, 480, 520, 540, 560, 600].map((price, i) => ({ at: NOW - (i + 1) * 2 * H, price }));
 
 const COLLECTION = [
@@ -119,12 +110,11 @@ const COLLECTION = [
   { spec: { id: 7002, rarity: 'single', title: 'Sortie de nuit', artist: 'Nova', quote: 441, best: 350, sellers: 4, history: fallingHistory }, copies: [[987, null]], value: 441 },
   { spec: { id: 7003, rarity: 'or', title: 'Carrousel', artist: 'Atlas', quote: 950, best: 900, sellers: 3, recent: 5 }, copies: [[120, null], [900, null], [2210, null]], value: 950, locked: [900] },
   { spec: { id: 7004, rarity: 'demo', title: 'Face B', artist: 'Kenza B', quote: 25, best: 20, sellers: 2, recent: 0, older: 2 }, copies: [[5000, null], [6100, null]], value: 25 },
-  { spec: { id: 7005, rarity: 'or', title: 'Disque d’or', artist: 'Le Collectif', quote: 2400, best: 2300, sellers: 2, recent: 4 }, copies: [[33, 'hit']], value: 2400 },
+  { spec: { id: 7005, rarity: 'or', title: "Disque d'or", artist: 'Le Collectif', quote: 2400, best: 2300, sellers: 2, recent: 4 }, copies: [[33, 'hit']], value: 2400 },
 ];
 for (let i = 0; i < 10; i++) {
   COLLECTION.push({ spec: { id: 7010 + i, rarity: 'single', quote: 60, best: 58, recent: 2 }, copies: [[1000 + i * 37, null]], value: 60 });
 }
-// Cartes variées sans annonce, pour le Face to Face.
 const DECK_RARITIES = ['demo', 'single', 'hit', 'demo', 'or', 'single', 'demo', 'platine', 'hit', 'demo', 'diamant', 'single'];
 for (let i = 0; i < 24; i++) {
   const rarity = DECK_RARITIES[i % DECK_RARITIES.length];
@@ -132,7 +122,6 @@ for (let i = 0; i < 24; i++) {
   COLLECTION.push({ spec: { id: 7020 + i, rarity, quote: value, best: null }, copies: [[3000 + i * 11, null]], value });
 }
 
-// Données utiles au Face to Face : popularité, année, durée, pays, style, featuring.
 const STYLES = ['rap', 'rap', 'pop', 'rock', 'electro'];
 const REGIONS = ['fr', 'fr', 'us', 'world'];
 for (const [i, c] of COLLECTION.entries()) {
@@ -173,8 +162,6 @@ const STATS = {
   lockedSerials: Object.fromEntries(COLLECTION.filter((c) => c.locked).map((c) => [String(c.spec.id), c.locked])),
 };
 
-// ---------------------------------------------------------------- Face to Face
-
 const FACEOFF_DECK = ['7010', '7011', '7012', '7013', '7014']; // 5 Populaires : deck moyen, 10 points
 const FACEOFF = {
   deck: FACEOFF_DECK,
@@ -187,16 +174,12 @@ const FACEOFF = {
   tracks: FACEOFF_DECK.map((id) => SPECS.get(id).track),
 };
 
-// ---------------------------------------------------------------- Cartes demandées
-
-// Les plus souhaitées du Marché : une que j'ai (sans vendeur), deux que je n'ai pas.
 const WANTED = [
   { track: SPECS.get('7030').track, wishes: 537, best: null },
   { track: SPECS.get('1060').track, wishes: 336, best: Math.min(...SPECS.get('1060').listings.map((l) => l.price)) },
   { track: SPECS.get('1061').track, wishes: 235, best: Math.min(...SPECS.get('1061').listings.map((l) => l.price)) },
 ];
 
-// Mur WAX FM : annonces « Cherche » (want) et « Échange » (give).
 const post = (id, kind, trackId, who, minutesAgo, note = '', mine = false) => ({
   id, kind, track: SPECS.get(trackId).track, note, who, at: NOW - minutesAgo * MIN, avatar: '', mine, have: 0, forMe: true,
 });
@@ -204,7 +187,7 @@ const WALL = {
   posts: [
     post(118210, 'want', '7003', 'Lina_92', 4, 'Je paye bien, dispo maintenant'),
     post(118205, 'want', '7003', 'Kenzo', 18),
-    post(118203, 'want', '7012', 'MawKuro', 25, 'Cherche pour finir l’album'),
+    post(118203, 'want', '7012', 'MawKuro', 25, "Cherche pour finir l'album"),
     post(118201, 'want', '1005', 'Axel9', 31), // une carte que je n'ai pas
     post(118199, 'want', '7002', 'Moi', 40, 'Mon annonce', true), // la mienne : ignorée
     post(118197, 'give', '7004', 'Prod', 45, 'Dispo pour un échange'),
@@ -214,7 +197,6 @@ const WALL = {
   online: 192,
 };
 
-// Fans des artistes (/api/artists?started=1).
 const ARTIST_FANS = [8_150, 2_400_000, 120_000, 9_048_978, 35_000, 640_000, 1_200_000, 15_000, 4_300_000, 72_000];
 
 function artistsPage(params) {
@@ -234,8 +216,6 @@ function artistsPage(params) {
   });
   return { items: all.slice(offset, offset + limit), total: all.length, summary: { cards: collectionTracks.length, albumsDone: 0, artistsDone: 0 } };
 }
-
-// ---------------------------------------------------------------- Enchères
 
 const auctionable = [...SPECS.values()].filter((s) => ['or', 'platine', 'diamant'].includes(s.track.rarity) && Number(s.track.id) < 7000);
 const AUCTION_PLAN = [
@@ -268,9 +248,6 @@ const AUCTIONS = {
   serverNow: NOW,
 };
 
-// ---------------------------------------------------------------- Certifications SNEP
-
-// Deux cartes certifiées par le SNEP mais pas encore montées dans WAX.
 addSpec({ id: 7200, rarity: 'hit', title: 'Dernier été', artist: 'Saphir', quote: 260, best: 240, sellers: 2, recent: 6, extra: { rank: 850_000, year: 2026, duration: 190, region: 'fr', style: 'rap' } });
 addSpec({ id: 7201, rarity: 'or', title: 'Mirage rouge (feat. Kalia)', artist: 'Atlas', quote: 1100, best: 1050, sellers: 3, recent: 5, extra: { rank: 900_000, year: 2025, region: 'fr', style: 'rap' } });
 
@@ -305,7 +282,6 @@ export const SNEP_HTML = `<html><body><main>${[
 
 export const SNEP_LATEST_JSON = JSON.stringify([{ date_gmt: '2026-11-16T13:45:54' }]);
 
-/** Réponses de démonstration du site du SNEP. */
 export function snepRespond(url) {
   if (url.includes('/wp-json/')) return SNEP_LATEST_JSON;
   if (url === 'https://snepmusique.com/les-certifications/?categorie=Singles') return SNEP_HTML;
@@ -341,8 +317,6 @@ function cardInfo(id) {
     all: OWNERS[id] ?? [],
   };
 }
-
-// ---------------------------------------------------------------- Routes
 
 function marketItem(spec) {
   const best = Math.min(...spec.listings.map((l) => l.price));
@@ -385,9 +359,6 @@ function detail(id) {
   };
 }
 
-/** Réponse de démonstration pour un chemin d'API, ou null si la route est inconnue. */
-// ---------------------------------------------------------------- Échanges : chat du label, profils, souhaits
-
 addSpec({ id: 7300, rarity: 'or', title: 'Bleu cobalt', artist: 'Vega', quote: 900, best: 950, sellers: 2, recent: 4 });
 addSpec({ id: 7301, rarity: 'hit', title: 'Antenne', artist: 'Kalia', quote: 260, best: 280, sellers: 2, recent: 5 });
 addSpec({ id: 7302, rarity: 'single', title: 'Petit matin', artist: 'Nova', quote: 80, best: null, recent: 2 });
@@ -429,7 +400,6 @@ const PLAYERS = {
   MawKuro: player('MawKuro', [7012], [7302]), // vu sur le mur WAX FM
   Zoe: player('Zoe', [7004, 7017], [7302, 7303]), // trouvée parmi les possesseurs de mes souhaits (elle en a 2)
 };
-// Possesseurs des cartes de ma liste de souhaits (fiche /api/cards/{id} → all).
 const copyOf = (serial, owner, extra = {}) => ({ serial, owner, price: null, mine: false, edition: false, ...extra });
 const OWNERS = {
   7300: [copyOf(11, 'Lina_92'), copyOf(12, null, { price: 950 })],
@@ -438,8 +408,7 @@ const OWNERS = {
   7303: [copyOf(41, 'Nadia'), copyOf(42, 'Zoe')],
 };
 const ARTIST_LIKES = { ids: [artistIdOf('Saphir')] };
-// Discographie de l'artiste liké (/api/artists/{id}) : deux titres que je n'ai pas, et un que j'ai (7001).
-addSpec({ id: 7400, rarity: 'or', title: 'Pluie d’or', artist: 'Saphir', quote: 800, best: null, recent: 1 });
+addSpec({ id: 7400, rarity: 'or', title: "Pluie d'or", artist: 'Saphir', quote: 800, best: null, recent: 1 });
 addSpec({ id: 7401, rarity: 'hit', title: 'Sable', artist: 'Saphir', quote: 220, best: null, recent: 1 });
 function artistSheet(id) {
   const name = ARTISTS[Number(id) - 100];
@@ -447,7 +416,6 @@ function artistSheet(id) {
   const tracks = ['7001', '7400', '7401'].map(trackOf).filter((t) => t.artist === name);
   return { artist: { id, name }, albums: [{ album: { id: '1', title: 'Album démo' }, trackIds: tracks.map((t) => t.id) }], tracks };
 }
-// Mes échanges sur le site : un en cours avec Kenzo (il n'est pas reproposé), un refusé par Lina_92.
 const TRADES = {
   trades: [
     { id: 301, other: 'Kenzo', incoming: false, status: 'open', give: ['7003#2210'], want: ['7302#31'], giveNotes: 0, wantNotes: 0 },

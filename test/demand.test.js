@@ -5,7 +5,7 @@ import { demandCandidates, evaluateSale } from '../extension/lib/analysis.js';
 const NOW = 1_795_171_000_000;
 const t = (id, over = {}) => ({ id: String(id), title: `Titre ${id}`, artist: 'Artiste', artistId: `a${id}`, rarity: 'or', ...over });
 
-test('cartes demandées : souhaits du Marché + annonces « Cherche », hors les miennes', () => {
+test('cartes demandées : souhaits du Marché + annonces "Cherche", hors les miennes', () => {
   const tracks = [t(1), t(2), t(3, { artistId: 'p' })];
   const stats = {
     copies: { 1: [[10, null]], 2: [[5, null], [80, null]], 3: [[7, null]] },
@@ -43,14 +43,14 @@ test('cartes demandées : souhaits du Marché + annonces « Cherche », hors les
   assert.deepEqual(others.map((o) => o.track.id), ['9']);
 });
 
-test('carte demandée sans vendeur : petite prime si elle s’est vendue cette semaine', () => {
+test("carte demandée sans vendeur : petite prime si elle s'est vendue cette semaine", () => {
   const recent = [1, 2, 3].map((d) => ({ at: NOW - d * 3_600_000, price: 1000 }));
   const detail = { quote: 1000, range: { min: 750, max: 2000 }, listings: [], history: recent };
   const base = { track: t(1), value: 1000, requests: 0, duplicates: 0, lastCopy: true };
   const hot = evaluateSale({ ...base, wishes: 300 }, detail, NOW);
   assert.equal(hot.verdict, 'no-seller');
   assert.equal(hot.premium, 1.15);
-  assert.equal(hot.price, 1150, '+15 % au plus : au-delà, l’acheteur hésite');
+  assert.equal(hot.price, 1150, "+15 % au plus : au-delà, l'acheteur hésite");
   assert.equal(evaluateSale({ ...base, wishes: 0, requests: 2 }, detail, NOW).price, 1150);
   assert.equal(evaluateSale({ ...base, wishes: 20, requests: 0 }, detail, NOW).price, 1050);
   assert.equal(evaluateSale({ ...base, wishes: 0, requests: 1 }, detail, NOW).price, 1050);
@@ -69,7 +69,7 @@ test('carte demandée déjà en vente : sous le moins cher, sans dépasser les d
   const r = evaluateSale({ track: t(1), value: 1000, wishes: 50, requests: 1, duplicates: 0 }, detail, NOW);
   assert.equal(r.verdict, 'sell');
   assert.equal(r.wanted, true);
-  assert.equal(r.price, 1000, 'l’autre vendeur à 1 400 est trop cher : on ne le suit pas');
+  assert.equal(r.price, 1000, "l'autre vendeur à 1 400 est trop cher : on ne le suit pas");
   assert.equal(r.competitors, 1);
   assert.equal(r.premium, null);
   const close = { ...detail, listings: [{ id: 1, price: 950, mine: false }] };
