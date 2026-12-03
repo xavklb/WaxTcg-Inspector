@@ -1,4 +1,3 @@
-// Petit serveur statique pour l'aperçu du panneau : npm run preview
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -15,7 +14,6 @@ const types = {
   '.png': 'image/png',
 };
 
-/** Sert le dépôt sur 127.0.0.1 (port 0 = un port libre). Renvoie le serveur et son adresse. */
 export function startServer(port = 5178) {
   const server = createServer(async (req, res) => {
     const { pathname } = new URL(req.url, 'http://localhost');

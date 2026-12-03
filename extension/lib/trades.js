@@ -1,18 +1,11 @@
-// Échanges : joueurs du chat du label, du mur WAX FM ou qui possèdent mes souhaits, qui cherchent mes cartes
-// et ont des cartes de ma liste de souhaits.
-// Calculs purs (sans accès réseau). La lecture de l'API est dans runs.js (runTrades).
 import { RARITY } from './constants.js';
 
 export const TRADE_MAX_PER_SIDE = 5; // le site accepte 5 cartes au plus de chaque côté
-export const TRADE_FAIR_RATIO = 1.25; // échange équilibré : chaque côté vaut au plus 25 % de plus que l'autre
-export const TRADE_SITE_MAX_RATIO = 1.5; // le site refuse un échange dont un côté vaut plus de 1,5 fois l'autre (UNBALANCED)
+export const TRADE_FAIR_RATIO = 1.25;
+export const TRADE_SITE_MAX_RATIO = 1.5; // au-delà le site refuse (UNBALANCED)
 const MAX_GIVE_CHOICES = 12;
 const MAX_WANT_CHOICES = 8;
 
-/**
- * Joueurs qui ont écrit dans le chat du label (/api/labels/chat), le plus récent d'abord, sans moi.
- * messages : [{ id, who, text, at, mine }].
- */
 export function chatPartners(messages) {
   const byWho = new Map();
   for (const m of messages ?? []) {
@@ -34,12 +27,6 @@ const sourceRank = (src) => {
   return i < 0 ? TRADE_SOURCES.length : i;
 };
 
-/**
- * Échanges en cours sur le site (/api/trades → trades : [{ other, incoming, status, give, want }], status 'open').
- * partners : pseudos (en minuscules) avec qui j'ai déjà un échange en cours, dans un sens ou dans l'autre ;
- * reserved : Map id → nombre de mes exemplaires déjà engagés dans ces échanges (ce que je donne).
- * Les cartes sont notées « id » ou « id#numéro ».
- */
 export function tradesInProgress(trades) {
   const partners = new Set();
   const reserved = new Map();
@@ -54,7 +41,6 @@ export function tradesInProgress(trades) {
   return { partners, reserved };
 }
 
-/** Retire de mes cartes à donner les exemplaires déjà promis dans un échange en cours. */
 export function withoutReserved(giveable, reserved) {
   const out = new Map();
   for (const [id, c] of giveable) {
@@ -63,28 +49,14 @@ export function withoutReserved(giveable, reserved) {
   }
   return out;
 }
-export const TRADE_MAX_WISH_CARDS = 50; // fiches de mes souhaits lues pour trouver leurs possesseurs (1 requête chacune)
+export const TRADE_MAX_WISH_CARDS = 50;
 
-/**
- * Possesseurs d'une carte d'après sa fiche (/api/cards/{id} → all : [{ serial, owner, price, mine }]).
- * Un exemplaire en vente n'est pas compté : il se trouve au Marché.
- */
 export function cardOwners(info) {
   const names = new Set();
   for (const c of info?.all ?? []) if (c?.owner && !c.mine && c.price == null) names.add(c.owner);
   return [...names];
 }
 
-/**
- * Joueurs à qui proposer un échange, venus de plusieurs sources et réunis par pseudo :
- * - chat : auteurs du chat du label (chatPartners) ;
- * - wallPosts : annonces du mur WAX FM ({ kind: 'want' | 'give', track, who, note, at, mine }) ;
- * - owners : Map id d'une carte de ma liste de souhaits → pseudos qui la possèdent.
- * giveable : cartes que je peux donner (ids) ; wishes : ma liste de souhaits (ids) ; me : mon pseudo.
- * Ordre : d'abord les joueurs du chat, puis ceux du mur WAX FM, puis les possesseurs (`source` : la première des trois
- * où le joueur apparaît) ; dans chaque groupe, ceux qui ont le plus de mes souhaits, puis ceux qui cherchent mes cartes,
- * puis les plus récents.
- */
 export function tradeCandidates({ chat = [], wallPosts = [], owners = new Map(), giveable = new Set(), wishes = new Set(), me = '' }) {
   const byKey = new Map();
   const meKey = String(me ?? '').toLowerCase();
@@ -138,15 +110,6 @@ export function tradeCandidates({ chat = [], wallPosts = [], owners = new Map(),
     .sort((a, b) => sourceRank(a.source) - sourceRank(b.source) || b.score - a.score || b.lastAt - a.lastAt);
 }
 
-/**
- * Mes cartes que je peux donner. Un exemplaire en coup de cœur ❤ n'est jamais donné (le site le refuse).
- * - lastCopies = false : seulement un exemplaire en trop, je garde toujours au moins un exemplaire ;
- *   lastCopies = true : aussi mes cartes en un seul exemplaire (`last` : la donner la retire de mon classeur) ;
- * - likedSongs = false : aucun titre qui a un coup de cœur n'est proposé ;
- * - likedArtists = false : aucun titre de mes artistes likés ♥ ou protégés 🛡 n'est proposé.
- * stats : /api/stats (copies, lockedSerials, values), déjà sans les numéros en vente (withoutListed).
- * Renvoie une Map id → { track, value, spare, last, likedSong, likedArtist }.
- */
 export function giveableCards({
   tracks = [],
   stats = {},
@@ -181,12 +144,6 @@ export function giveableCards({
   return out;
 }
 
-/**
- * Ce qu'un joueur et moi pouvons échanger.
- * player : /api/players/{pseudo} → { username, cards: {id: exemplaires libres}, wishes: [id], tracks: [track] }.
- * myWishes : identifiants des cartes de ma liste de souhaits ; wishTracks : leurs fiches (Map id → track).
- * give : ses souhaits que je peux donner ; want : mes souhaits qu'il a de libres.
- */
 export function matchPlayer(player, giveable, myWishes, wishTracks = new Map()) {
   const tracks = new Map([...wishTracks, ...(player?.tracks ?? []).map((t) => [String(t.id), t])]);
   const give = [...new Set((player?.wishes ?? []).map(String))].filter((id) => giveable.has(id)).map((id) => giveable.get(id));
@@ -196,7 +153,6 @@ export function matchPlayer(player, giveable, myWishes, wishTracks = new Map()) 
   return { give, want };
 }
 
-/** Toutes les combinaisons de 1 à `max` éléments (listes courtes). */
 function subsets(items, max) {
   const out = [];
   const walk = (start, picked) => {
@@ -211,12 +167,6 @@ function subsets(items, max) {
 const sum = (cards) => cards.reduce((s, c) => s + (c.value ?? 0), 0);
 const lastOf = (g) => g.cards.filter((c) => c.last).length;
 
-/**
- * L'échange le plus intéressant entre mes cartes à donner et ses cartes que je veux (5 au plus de chaque côté).
- * Parmi les échanges équilibrés (chaque côté vaut au plus 25 % de plus que l'autre), celui où je reçois le plus.
- * Sans échange équilibré possible, le plus proche de l'équilibre, s'il reste accepté par le site (un côté vaut au plus
- * 1,5 fois l'autre) ; `gap` dit combien de Mélodies il manque d'un côté. Sinon, null : le site le refuserait.
- */
 export function bestDeal(give, want, { maxPerSide = TRADE_MAX_PER_SIDE, fairRatio = TRADE_FAIR_RATIO, maxRatio = TRADE_SITE_MAX_RATIO } = {}) {
   if (!give?.length || !want?.length) return null;
   const g = [...give].sort((a, b) => b.value - a.value).slice(0, MAX_GIVE_CHOICES);
@@ -225,7 +175,6 @@ export function bestDeal(give, want, { maxPerSide = TRADE_MAX_PER_SIDE, fairRati
     .map((cards) => ({ cards, total: sum(cards) }))
     .sort((a, b) => a.total - b.total || lastOf(a) - lastOf(b) || a.cards.length - b.cards.length);
 
-  // Pour une valeur visée, la combinaison de mes cartes dont le total en est le plus proche.
   const closest = (target) => {
     let lo = 0;
     let hi = gives.length - 1;
@@ -235,7 +184,6 @@ export function bestDeal(give, want, { maxPerSide = TRADE_MAX_PER_SIDE, fairRati
       else hi = mid;
     }
     const around = [gives[lo - 1], gives[lo]].filter(Boolean);
-    // Le plus proche en proportion (l'équilibre se mesure en rapport, pas en Mélodies).
     const off = (g) => Math.abs(Math.log(Math.max(1, g.total) / Math.max(1, target)));
     return around.sort((a, b) => off(a) - off(b) || lastOf(a) - lastOf(b) || a.cards.length - b.cards.length)[0];
   };
@@ -277,10 +225,6 @@ function better(a, b) {
   return a.give.length + a.want.length < b.give.length + b.want.length;
 }
 
-/**
- * Les échanges proposés : ceux du chat, puis du mur WAX FM, puis des possesseurs (`source`) ;
- * dans chaque groupe, les équilibrés d'abord, puis ce que je reçois.
- */
 export function rankTrades(trades) {
   return [...(trades ?? [])].sort(
     (a, b) =>
@@ -291,10 +235,6 @@ export function rankTrades(trades) {
   );
 }
 
-/**
- * Lien du site qui ouvre « Nouvel échange » déjà rempli : #echange/{pseudo}/{cartes données}/{cartes demandées}.
- * Le site choisit lui-même mon exemplaire le plus ordinaire et ne propose jamais un coup de cœur.
- */
 export function tradeLink(username, giveIds, wantIds) {
   const list = (ids) => (ids?.length ? ids.map(String).join(',') : '-');
   return `#echange/${encodeURIComponent(username)}/${list(giveIds)}/${list(wantIds)}`;
@@ -302,11 +242,6 @@ export function tradeLink(username, giveIds, wantIds) {
 
 export const TRADE_LINK_RE = /^#echange\/[^/]+\/(?:\d+(?:,\d+)*|-)\/(?:\d+(?:,\d+)*|-)$/;
 
-/**
- * Possesseurs à garder : une carte de ma liste possédée par plus de `maxPerCard` joueurs est trop courante
- * (elle noierait les autres) et n'est pas utilisée pour trouver des joueurs.
- * owners : Map id → pseudos. Renvoie { owners, common : ids des cartes écartées }.
- */
 export function limitOwners(owners, maxPerCard) {
   const kept = new Map();
   const common = [];
@@ -317,24 +252,15 @@ export function limitOwners(owners, maxPerCard) {
   return { owners: kept, common };
 }
 
-/**
- * Un joueur trouvé seulement parmi les possesseurs doit avoir au moins `minWishes` cartes de ma liste.
- * Les joueurs du chat et du mur WAX FM sont toujours gardés.
- */
 export function enoughWishes(candidate, minWishes) {
   return candidate.sources.some((s) => s !== 'owners') || candidate.ownsWishes >= minWishes;
 }
 
-/**
- * Mémoire des profils déjà lus sans échange possible : { sig, players: { pseudo en minuscules: date } }.
- * `sig` résume ce qui change les échanges possibles (ma liste de souhaits, mes choix) : s'il change, tout est relu.
- */
 export function tradeMemorySig(wishIds, settings) {
   const flags = ['tradeLikedArtists', 'tradeLikedSongs', 'tradeLastCopies'].map((k) => (settings?.[k] ? 1 : 0)).join('');
   return `${flags}:${[...(wishIds ?? [])].map(String).sort().join(',')}`;
 }
 
-/** Mémoire valide pour cette analyse : vidée si `sig` a changé, sans les joueurs dont le délai est passé. */
 export function loadTradeMemory(raw, sig, now, ttlMs) {
   const players = {};
   if (raw?.sig === sig) {
@@ -343,5 +269,4 @@ export function loadTradeMemory(raw, sig, now, ttlMs) {
   return { sig, players };
 }
 
-/** Joueur lu récemment sans échange possible : il attend la fin du délai avant d'être relu. */
 export const readRecently = (memory, who) => Object.hasOwn(memory?.players ?? {}, String(who).toLowerCase());

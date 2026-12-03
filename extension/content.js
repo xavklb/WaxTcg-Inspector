@@ -1,8 +1,5 @@
-// WAX Inspector : pont en lecture seule entre le panneau latéral et l'API de waxtcg.com.
-//
-// Seules des requêtes GET vers une liste fermée de routes de consultation passent.
-// Ce script ne peut donc ni acheter, ni vendre, ni enchérir, ni ouvrir de booster. Il peut ouvrir « Nouvel échange » prérempli, jamais l'envoyer.
 (() => {
+  // que des GET, et seulement sur ces routes
   const ALLOWED = [
     /^\/api\/game$/,
     /^\/api\/stats$/,
@@ -21,7 +18,6 @@
     /^\/api\/trades$/,
     /^\/api\/artists\/[A-Za-z0-9_-]+$/,
   ];
-  // Lien du site qui ouvre « Nouvel échange » déjà rempli (voir lib/trades.js).
   const TRADE_LINK = /^#echange\/[^/]+\/(?:\d+(?:,\d+)*|-)\/(?:\d+(?:,\d+)*|-)$/;
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
@@ -39,7 +35,6 @@
           try {
             data = await res.json();
           } catch {
-            // réponse vide ou non JSON
           }
           sendResponse({
             ok: res.ok,
@@ -57,15 +52,14 @@
       return false;
     }
 
-    // Le site ne lit ce lien qu'au chargement de la page : on l'écrit dans l'adresse puis on recharge.
-    // La proposition n'est jamais envoyée : le joueur clique lui-même sur « Envoyer la proposition ».
     if (msg.type === 'wax-inspector:open-trade') {
       const link = String(msg.link ?? '');
       if (!TRADE_LINK.test(link)) {
-        sendResponse({ ok: false, error: 'Lien d’échange invalide.' });
+        sendResponse({ ok: false, error: "Lien d'échange invalide." });
         return false;
       }
       sendResponse({ ok: true });
+      // le site ne lit #echange/... qu'au chargement
       history.replaceState(null, '', `${location.pathname}${location.search}${link}`);
       setTimeout(() => location.reload(), 50);
       return false;
@@ -81,8 +75,6 @@
     return false;
   });
 
-  // Solde affiché en haut de la page (Mélodies, gemmes) : relu à l'écran, sans aucune requête,
-  // et envoyé au panneau seulement quand il change.
   function readWallet() {
     const text = (selector) => document.querySelector(selector)?.textContent?.trim() ?? null;
     return { notes: text('button.chip-notes .anum'), gems: text('button.chip-gems .anum'), at: Date.now() };
@@ -96,7 +88,6 @@
     lastWallet = key;
     try {
       chrome.runtime.sendMessage({ type: 'wax-inspector:wallet', wallet }).catch(() => {
-        // panneau fermé : personne n'écoute
       });
     } catch {
       clearInterval(walletTimer); // extension rechargée : ce script n'est plus relié à elle

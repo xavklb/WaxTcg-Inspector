@@ -1,6 +1,3 @@
-// Annonce de mes ventes pour le chat du label.
-// L'extension produit seulement le texte : c'est toi qui le colles et l'envoies dans le chat
-// (les règles de WAX interdisent l'envoi automatique, et le chat est limité à 240 signes).
 import { RARITY } from './constants.js';
 import { fmt } from './format.js';
 
@@ -9,7 +6,7 @@ export const MAX_PER_MESSAGE = 10;
 
 export const DEFAULT_ANNOUNCE = Object.freeze({
   header: '🛒 En vente au Marché : {liste}',
-  item: '{titre} – {artiste} ({rarete}) {prix} ♫',
+  item: '{titre} - {artiste} ({rarete}) {prix} ♫',
   separator: ' | ',
   perMessage: 3, // nombre de titres par message
   uppercase: false,
@@ -22,7 +19,6 @@ export const ANNOUNCE_PLACEHOLDERS = {
 
 const stripAccents = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-/** Remplace les {champs} d'un modèle ; {rareté} et {rarete} sont équivalents. */
 export function fillTemplate(template, vars) {
   return String(template ?? '')
     .replace(/\{([^{}]{1,20})\}/g, (match, key) => {
@@ -36,7 +32,6 @@ export function fillTemplate(template, vars) {
 
 export function normalizeAnnounce(raw = {}) {
   const text = (v, d) => (typeof v === 'string' ? v.slice(0, CHAT_MAX_LENGTH) : d);
-  // `count` : nom de ce réglage dans la version précédente.
   const per = Math.round(Number(raw?.perMessage ?? raw?.count));
   return {
     header: text(raw?.header, DEFAULT_ANNOUNCE.header) || DEFAULT_ANNOUNCE.header,
@@ -47,11 +42,6 @@ export function normalizeAnnounce(raw = {}) {
   };
 }
 
-/**
- * Répartit mes annonces ouvertes [{title, artist, price, rarity, serial}], les plus chères d'abord,
- * en messages d'au plus `perMessage` titres et 240 signes. Un titre qui ne tient plus
- * passe au message suivant : aucun n'est perdu.
- */
 export function splitAnnouncements(listings, options) {
   const o = normalizeAnnounce(options);
   const up = (s) => (o.uppercase ? String(s ?? '').toLocaleUpperCase('fr-FR') : String(s ?? ''));
@@ -69,7 +59,6 @@ export function splitAnnouncements(listings, options) {
     );
   const render = (chunk, page, pages) => fillTemplate(o.header, { liste: chunk.join(o.separator), nombre: chunk.length, page, pages });
 
-  // Découpage mesuré avec « 99/99 » à la place des numéros de page, qui ne sont connus qu'à la fin.
   const chunks = [];
   let current = [];
   for (const item of items) {

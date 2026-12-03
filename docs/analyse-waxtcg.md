@@ -1,4 +1,4 @@
-# Analyse de WAX (waxtcg.com) — 20/11/2026
+# Analyse de WAX (waxtcg.com) - 20/11/2026
 
 Analyse faite depuis le compte de l'utilisateur : lecture de l'interface, du guide officiel, du code JavaScript du site et de l'API JSON (requêtes **GET uniquement**, aucune action de jeu effectuée).
 
@@ -6,19 +6,19 @@ Analyse faite depuis le compte de l'utilisateur : lecture de l'interface, du gui
 
 ## 0. À lire en premier : les règles interdisent les bots
 
-Extrait du guide officiel, chapitre « 08 Règles » :
+Extrait du guide officiel, chapitre "08 Règles" :
 
-> **ZÉRO SCRIPT** — Pas d'auto-clic ni de navigateur piloté : bannissement sur preuve technique.
+> **ZÉRO SCRIPT** - Pas d'auto-clic ni de navigateur piloté : bannissement sur preuve technique.
 
-Autres règles : un seul compte par personne (doubles comptes bannis), pas de « boosting » entre comptes, aucun échange contre de l'argent réel.
+Autres règles : un seul compte par personne (doubles comptes bannis), pas de "boosting" entre comptes, aucun échange contre de l'argent réel.
 
 Mécanismes anti-bot observés dans le code :
 
-- **Vérification humaine Cloudflare Turnstile** (`/api/human`). Le serveur peut répondre `HUMAN_CHECK` à une action ; le site affiche alors « Es-tu humain ? ». Un bot autonome resterait bloqué là, et contourner ce captcha est exclu.
-- Messages d'erreur `banned` (« Ce compte a été suspendu pour triche ») et `device_banned` (« Cet appareil a servi à un compte banni pour triche : il ne peut plus créer de compte »). Le bannissement vise donc aussi l'appareil.
+- **Vérification humaine Cloudflare Turnstile** (`/api/human`). Le serveur peut répondre `HUMAN_CHECK` à une action ; le site affiche alors "Es-tu humain ?". Un bot autonome resterait bloqué là, et contourner ce captcha est exclu.
+- Messages d'erreur `banned` ("Ce compte a été suspendu pour triche") et `device_banned` ("Cet appareil a servi à un compte banni pour triche : il ne peut plus créer de compte"). Le bannissement vise donc aussi l'appareil.
 - Limites de débit : `RATE_LIMITED`, `BUSY`, `BUSY_SERVER`.
 
-**Conséquence :** un outil qui achète et vend tout seul enfreint explicitement les règles et risque de faire bannir le compte et l'appareil. Approche recommandée : un **outil d'aide à la décision** (il calcule quoi acheter, à quel prix, quoi vendre et quand), et c'est toi qui exécutes les transactions à la main. Même une collecte de données automatisée en lecture seule reste un « script » au sens strict. Le risque est plus faible, mais pas nul (voir §8).
+**Conséquence :** un outil qui achète et vend tout seul enfreint explicitement les règles et risque de faire bannir le compte et l'appareil. Approche recommandée : un **outil d'aide à la décision** (il calcule quoi acheter, à quel prix, quoi vendre et quand), et c'est toi qui exécutes les transactions à la main. Même une collecte de données automatisée en lecture seule reste un "script" au sens strict. Le risque est plus faible, mais pas nul (voir §8).
 
 ---
 
@@ -31,21 +31,21 @@ Mécanismes anti-bot observés dans le code :
 
 ### Raretés
 
-| Interne | Affiché | Nb cartes | Critère réel | Recyclage ♫ | Fabrication ♫ | Prix min–max autorisé ♫ | Cote de départ (base) |
+| Interne | Affiché | Nb cartes | Critère réel | Recyclage ♫ | Fabrication ♫ | Prix min-max autorisé ♫ | Cote de départ (base) |
 |---|---|---|---|---|---|---|---|
-| `demo` | Découverte | 352 504 | sons les moins connus | 5 | 40 | 10 – 400 | 30 |
-| `single` | Populaire | 316 744 | sons connus du public | 10 | 80 | 20 – 800 | 60 |
-| `hit` | Hit | 86 067 | gros sons de l'artiste | 30 | 240 | 60 – 2 500 | 200 |
-| `or` | Or | 33 395 | certifié Or ou très écouté | 100 | non fabricable | 200 – 8 000 | 700 |
-| `platine` | Platine | 5 604 | certifié Platine | 150 | non fabricable | 600 – 30 000 | 2 500 |
-| `diamant` | Diamant | 1 566 | certifié Diamant (SNEP) ou 7,5 M ventes | 400 | non fabricable | 2 000 – 100 000 | 9 000 |
-| `worldwide` | Worldwide | 290 | > ~1,9 Md d'écoutes, liste manuelle | 2 000 | non fabricable | 100 000 – 1 000 000 | 120 000 |
+| `demo` | Découverte | 352 504 | sons les moins connus | 5 | 40 | 10 - 400 | 30 |
+| `single` | Populaire | 316 744 | sons connus du public | 10 | 80 | 20 - 800 | 60 |
+| `hit` | Hit | 86 067 | gros sons de l'artiste | 30 | 240 | 60 - 2 500 | 200 |
+| `or` | Or | 33 395 | certifié Or ou très écouté | 100 | non fabricable | 200 - 8 000 | 700 |
+| `platine` | Platine | 5 604 | certifié Platine | 150 | non fabricable | 600 - 30 000 | 2 500 |
+| `diamant` | Diamant | 1 566 | certifié Diamant (SNEP) ou 7,5 M ventes | 400 | non fabricable | 2 000 - 100 000 | 9 000 |
+| `worldwide` | Worldwide | 290 | > ~1,9 Md d'écoutes, liste manuelle | 2 000 | non fabricable | 100 000 - 1 000 000 | 120 000 |
 
 ### Les cartes montent de rareté (levier de spéculation majeur)
 
 - Les certifications SNEP sont intégrées **chaque semaine**. Un son qui devient Or, Platine ou Diamant **monte de rareté, même déjà dans une collection**. Une carte ne descend jamais.
-- Un exemplaire tiré avant la montée garde un contour de sa rareté d'origine (« carte montée ») et vaut plus.
-- Défi lié : « Avoir 5 cartes qui ont évolué » (80 gemmes + 200 ♫).
+- Un exemplaire tiré avant la montée garde un contour de sa rareté d'origine ("carte montée") et vaut plus.
+- Défi lié : "Avoir 5 cartes qui ont évolué" (80 gemmes + 200 ♫).
 
 ### Calendrier des montées SNEP (observé en novembre 2026)
 
@@ -55,7 +55,7 @@ Mécanismes anti-bot observés dans le code :
 | 06/11 | lundi 9/11, vers 15 h | mardi 10/11, 3 h (UTC) |
 | 13/11 | lundi 16/11, 14 h 45 | mardi 17/11, 8 h (UTC) |
 
-- Sources : `https://snepmusique.com/les-certifications/?categorie=Singles` (HTML, les plus récentes d'abord, `/page/N?categorie=Singles`) et `GET https://snepmusique.com/wp-json/wp/v2/certifications_du_sn` (date de publication de chaque fiche). Le CSV « Télécharger » du site s'arrête en 2021.
+- Sources : `https://snepmusique.com/les-certifications/?categorie=Singles` (HTML, les plus récentes d'abord, `/page/N?categorie=Singles`) et `GET https://snepmusique.com/wp-json/wp/v2/certifications_du_sn` (date de publication de chaque fiche). Le CSV "Télécharger" du site s'arrête en 2021.
 - Côté WAX : `history.ups` de `/api/cards/{id}` date chaque montée (`{from, to, at}`) ; `/api/search?q=<titre>` retrouve un son (titre seul, sans accents ni majuscules ; un titre courant peut être noyé, d'où une seconde recherche par l'artiste).
 - **À la montée, la cote repart du niveau de la nouvelle rareté** :
 
@@ -69,7 +69,7 @@ Mécanismes anti-bot observés dans le code :
 ### Numéros et éditions limitées
 
 - Chaque exemplaire est numéroté dans l'ordre des tirages ; un petit numéro vaut plus (classement et prix).
-- Nouveau son d'un artiste à plus de 1,5 M fans : les 100 premiers numéros forment une **édition limitée** (1 000 pour une très grosse sortie). Ils se trouvent dans les boosters « Sortie » et de style, surtout les premiers jours.
+- Nouveau son d'un artiste à plus de 1,5 M fans : les 100 premiers numéros forment une **édition limitée** (1 000 pour une très grosse sortie). Ils se trouvent dans les boosters "Sortie" et de style, surtout les premiers jours.
 
 ---
 
@@ -78,12 +78,12 @@ Mécanismes anti-bot observés dans le code :
 - 5 cartes. Booster gratuit : 1 charge toutes les **10 min**, **10 en réserve** au maximum (une autre config existe à 7 min / 15 charges, probablement premium).
 - Booster en gemmes : **120 gemmes**, carte 4 au minimum Hit, Platine garantie plus tôt.
 - Taux de base par emplacement (booster gratuit) :
-  - Cartes 1–3 : Découverte 80 %, Populaire 20 %
+  - Cartes 1-3 : Découverte 80 %, Populaire 20 %
   - Carte 4 : Populaire 77 %, Hit 18,5 %, Or 4,2 %, Platine 0,295 %, Diamant 0,005 %
   - Carte 5 : Populaire 46,9 %, Hit 40 %, Or 11,4 %, Platine 1,54 %, Diamant 0,12 %, Worldwide 0,002 %
 - Observé sur les 40 000 derniers boosters : 7 411 Or, 1 475 Platine, 156 Diamant, 0 Worldwide. Soit environ 1 Or tous les 6 boosters, 1 Platine tous les 28, 1 Diamant tous les 223.
-- Pitié (« pity ») : Platine garantie au plus tard au N-ième booster (compteur par booster, champ `state.pity`) ; premier Diamant garanti dans une fourchette de boosters.
-- Les boosters de style (Rap, Pop, K-pop…) ont les mêmes taux ; seul le choix de titres change.
+- Pitié ("pity") : Platine garantie au plus tard au N-ième booster (compteur par booster, champ `state.pity`) ; premier Diamant garanti dans une fourchette de boosters.
+- Les boosters de style (Rap, Pop, K-pop...) ont les mêmes taux ; seul le choix de titres change.
 
 ## 3. Fabriquer, recycler, fusionner
 
@@ -108,7 +108,7 @@ Mécanismes anti-bot observés dans le code :
 
 ### La cote
 
-- « La cote suit les ventes entre joueurs. » Elle bouge à chaque vente (moyenne lissée des dernières ventes).
+- "La cote suit les ventes entre joueurs." Elle bouge à chaque vente (moyenne lissée des dernières ventes).
 - Une carte jamais vendue a une **cote de départ** (formule extraite du code) :
 
   ```
@@ -137,7 +137,7 @@ Mécanismes anti-bot observés dans le code :
   |---|---|---|
   | `plays` | Le son le plus écouté gagne | popularité Deezer du son (`rank`) |
   | `underground` | Le son le moins écouté gagne | idem, inversé |
-  | `fans` | L'artiste le plus suivi gagne | `artist.fans` via `GET /api/artists?started=1&offset=…&limit=60` (840 artistes = 14 pages) |
+  | `fans` | L'artiste le plus suivi gagne | `artist.fans` via `GET /api/artists?started=1&offset=...&limit=60` (840 artistes = 14 pages) |
   | `quote` | La carte qui vaut le plus au Marché gagne | `stats.values` (= cote du Marché, un peu plus pour un petit numéro) |
   | `classic` | Le son le plus ancien gagne | `year` |
   | `fresh` | Le son le plus récent gagne | `year` |
@@ -161,7 +161,7 @@ Toutes les routes passent par `https://waxtcg.com/api/...` avec le cookie de ses
 | Route | Contenu utile |
 |---|---|
 | `/api/game` | état du joueur : `gems`, `notes` (♫), `pity`, `freePacks`, `daily.counters`, `collection` (id → nb d'exemplaires) |
-| `/api/market?sort=…&count=…` | annonces groupées par titre : `track`, `best` (prix plancher), `listings`, `quote` (cote), `trend` ; plus `mine` (mes annonces), `bought`, `sales` (20 dernières ventes du site), `bigSales`, `wanted`, `total` |
+| `/api/market?sort=...&count=...` | annonces groupées par titre : `track`, `best` (prix plancher), `listings`, `quote` (cote), `trend` ; plus `mine` (mes annonces), `bought`, `sales` (20 dernières ventes du site), `bigSales`, `wanted`, `total` |
 | ↳ paramètres | `sort` ∈ {`trend`, `price`, `rarity`, `recent`}, `count` ≤ 3000, `q`, `rarity`, `style`, `missing=1`, `wished=1`, `min`, `max`, `n` (n° de série, ex. `1-10`) |
 | `/api/market/{trackId}` | `quote`, `trend`, `range{min,max}` (prix autorisé), `listings[]` (id, prix, serial, expiresAt), `history[]` (ventes datées), `auctions[]` |
 | `/api/cards/{trackId}` | fiche complète : `popularity` (rank, songNote, artistNote, **artistCeiling**), `market` (quote, trend, trend7, cheapest, sales, chart), `circulation` (owners, copies, editionLeft), `artist.fans`, `history.ups` (montées de rareté) |
@@ -174,7 +174,7 @@ Toutes les routes passent par `https://waxtcg.com/api/...` avec le cookie de ses
 | `/api/human` | `{due: bool}` : vérification humaine en attente |
 | `/api/wall` | mur WAX FM : 150 dernières annonces `{kind: 'want' (cherche) \| 'give' (propose), track, note, who, at, mine, have (mes exemplaires), forMe}` |
 | `/api/market` → `wanted` | les 6 cartes les plus souhaitées : `{track, wishes, best}` (`best: null` = personne n'en vend) |
-| `/api/artists?started=1&offset=…&limit=60` | mes artistes avec `artist.fans` (60 par page) |
+| `/api/artists?started=1&offset=...&limit=60` | mes artistes avec `artist.fans` (60 par page) |
 
 ### Actions (POST `/api/market`), documentées pour référence
 
@@ -182,7 +182,7 @@ Toutes les routes passent par `https://waxtcg.com/api/...` avec le cookie de ses
 - `{action: "buy", listingId}` : acheter
 - `{action: "cancel", listingId}` : retirer une annonce
 
-Ne pas les appeler depuis un script : c'est exactement ce que la règle « ZÉRO SCRIPT » sanctionne (voir §0).
+Ne pas les appeler depuis un script : c'est exactement ce que la règle "ZÉRO SCRIPT" sanctionne (voir §0).
 
 ---
 
@@ -192,30 +192,30 @@ Ne pas les appeler depuis un script : c'est exactement ce que la règle « ZÉRO
 - Ratio *prix plancher / cote* médian : Découverte 1,00 · Populaire 1,00 · Hit 1,00 · **Or 0,91 · Platine 0,94** · Diamant 1,00 · Worldwide 1,06.
 - Le 10e centile est à **0,75** (le plancher autorisé) pour Hit, Or, Platine et Diamant : beaucoup de vendeurs bradent au minimum.
 - Environ 1 600 titres Or et 1 570 titres Platine sont affichés sous 0,95 × cote. Sur le papier, les acheter puis les revendre à la cote rapporterait environ 20 % après taxe.
-  ⚠ C'est surtout le signe d'une **offre excédentaire** : le vrai prix de revente est plus proche des ventes réelles que de la cote. Il faut mesurer la **vitesse de vente** (historique `history` / `chart`) avant d'y croire.
-- Effet « sortie » : PADAWAN (Ninho, M.I.L.S 4, sorti le 19/11) est en Populaire, avec une cote de base d'environ 60. Il se vend à **440 ♫** 11 h après sa sortie (+548 %) : 7 045 exemplaires, 5 699 propriétaires, 79 ventes en 11 h. Les sorties créent des pics de demande très courts.
+  C'est surtout le signe d'une **offre excédentaire** : le vrai prix de revente est plus proche des ventes réelles que de la cote. Il faut mesurer la **vitesse de vente** (historique `history` / `chart`) avant d'y croire.
+- Effet "sortie" : PADAWAN (Ninho, M.I.L.S 4, sorti le 19/11) est en Populaire, avec une cote de base d'environ 60. Il se vend à **440 ♫** 11 h après sa sortie (+548 %) : 7 045 exemplaires, 5 699 propriétaires, 79 ventes en 11 h. Les sorties créent des pics de demande très courts.
 
 ## 7. Ton compte (au moment de l'analyse)
 
 - 430 ♫, 178 gemmes, 487 boosters ouverts, valeur de collection ≈ 188 000, rang ≈ 19 965 / 59 105.
 - Marché : 10 annonces ouvertes, 9 ventes (8 405 ♫), 26 retirées, 10 expirées ; 27 achats (9 546 ♫).
-- Exemple de sous-évaluation : « Dernière » (Bigflo & Oli, Platine) est en vente à 1 665 ♫ alors que la cote est à 2 220 ♫, donc au plancher de 75 %.
+- Exemple de sous-évaluation : "Dernière" (Bigflo & Oli, Platine) est en vente à 1 665 ♫ alors que la cote est à 2 220 ♫, donc au plancher de 75 %.
 
 ---
 
 ## 8. Sources de profit identifiées
 
 1. **Vendre au lieu de recycler.** Les doublons valent 2 à 10 fois plus au Marché qu'au recyclage. C'est le gain le plus simple et sans risque.
-2. **Spéculer sur les montées de rareté.** Il s'agit d'acheter des Hit ou Or dont le son approche d'une certification SNEP (Or, Platine, Diamant) avant la mise à jour hebdomadaire. La carte monte, sa cote de départ est multipliée (base 200 → 700 → 2 500 → 9 000) et elle garde le contour « montée ». Indices disponibles dans l'API : `popularity.artistCeiling`, `rank`, `fans`. Les certifications SNEP sont publiques.
+2. **Spéculer sur les montées de rareté.** Il s'agit d'acheter des Hit ou Or dont le son approche d'une certification SNEP (Or, Platine, Diamant) avant la mise à jour hebdomadaire. La carte monte, sa cote de départ est multipliée (base 200 → 700 → 2 500 → 9 000) et elle garde le contour "montée". Indices disponibles dans l'API : `popularity.artistCeiling`, `rank`, `fans`. Les certifications SNEP sont publiques.
 3. **Hype des sorties.** Les éditions limitées et les titres d'une grosse sortie s'envolent les premières heures. Il vaut mieux vendre tôt les exemplaires tirés que garder.
 4. **Achat sous la cote, revente à la cote** (Or et Platine surtout). Ce n'est rentable que si le titre se vend souvent ; il faut filtrer sur le nombre de ventes récentes.
 5. **Enchères Or+.** On peut acheter quand l'enchère en cours est loin sous la cote près de la fin (attention à l'anti-snipe de +2 min).
 6. **Petits numéros** (N°001, éditions ≤ 100) : prime à la revente.
-7. **Missions et défis** : gemmes et ♫ gratuits (ex. « Vendre 10 cartes au Marché » rapporte 60 gemmes + 200 ♫).
+7. **Missions et défis** : gemmes et ♫ gratuits (ex. "Vendre 10 cartes au Marché" rapporte 60 gemmes + 200 ♫).
 
 ## 9. Architecture conseillée pour l'outil
 
-- **Mode recommandé : aide à la décision, exécution manuelle.** L'outil calcule un tableau d'opportunités (titre, prix d'achat max, prix de revente visé, gain net après 5 %, vitesse de vente, score de risque) et une liste « à vendre » pour tes doublons. Tu cliques toi-même sur le site.
+- **Mode recommandé : aide à la décision, exécution manuelle.** L'outil calcule un tableau d'opportunités (titre, prix d'achat max, prix de revente visé, gain net après 5 %, vitesse de vente, score de risque) et une liste "à vendre" pour tes doublons. Tu cliques toi-même sur le site.
 - **Collecte des données** : chaque option a un risque différent.
   - Saisie ou export manuel : aucun risque, mais fastidieux.
   - Lecture API à faible fréquence avec ta session : pratique, mais techniquement un script, donc risque de ban faible mais réel. À décider en connaissance de cause.

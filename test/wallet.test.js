@@ -12,10 +12,10 @@ test('montants affichés par la page WAX', () => {
   assert.equal(parseAmount('♫ 430'), 430);
   assert.equal(parseAmount(''), null);
   assert.equal(parseAmount(null), null);
-  assert.equal(parseAmount('—'), null);
+  assert.equal(parseAmount('-'), null);
 });
 
-test('solde lu à l’écran → nombres', () => {
+test("solde lu à l'écran → nombres", () => {
   assert.deepEqual(parseWallet({ notes: '395', gems: '138', at: 42 }), { notes: 395, gems: 138, at: 42 });
   assert.deepEqual(parseWallet({ notes: '1 250', gems: null, at: 7 }), { notes: 1250, gems: null, at: 7 });
   assert.equal(parseWallet({ notes: null, gems: null }), null);

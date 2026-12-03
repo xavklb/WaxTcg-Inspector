@@ -16,14 +16,14 @@ const LISTINGS = [
   { title: 'Dernier métro', artist: 'Kalia', price: 980, rarity: 'or', serial: 412 },
 ];
 
-test('titres par message : toutes les ventes, les plus chères d’abord', () => {
+test("titres par message : toutes les ventes, les plus chères d'abord", () => {
   const { messages, total } = splitAnnouncements(LISTINGS, { perMessage: 2 });
   assert.equal(total, 3);
   assert.deepEqual(
     messages.map((m) => m.text),
     [
-      `🛒 En vente au Marché : Téléphone rouge – Mistral (Platine) ${fmt(3400)} ♫ | Dernier métro – Kalia (Or) 980 ♫`,
-      '🛒 En vente au Marché : Sans filtre – Vega (Hit) 230 ♫',
+      `🛒 En vente au Marché : Téléphone rouge - Mistral (Platine) ${fmt(3400)} ♫ | Dernier métro - Kalia (Or) 980 ♫`,
+      '🛒 En vente au Marché : Sans filtre - Vega (Hit) 230 ♫',
     ],
   );
   assert.deepEqual(messages.map((m) => m.titles), [2, 1]);
@@ -37,9 +37,9 @@ test('un titre par message, ou tout dans un seul', () => {
   assert.equal(one[0].titles, 3);
 });
 
-test('majuscules sur le titre et l’artiste seulement', () => {
+test("majuscules sur le titre et l'artiste seulement", () => {
   const [m] = splitAnnouncements(LISTINGS, { perMessage: 1, uppercase: true }).messages;
-  assert.equal(m.text, `🛒 En vente au Marché : TÉLÉPHONE ROUGE – MISTRAL (Platine) ${fmt(3400)} ♫`);
+  assert.equal(m.text, `🛒 En vente au Marché : TÉLÉPHONE ROUGE - MISTRAL (Platine) ${fmt(3400)} ♫`);
 });
 
 test('format personnalisé : champs, numéro, nombre, page, séparateur', () => {
@@ -60,7 +60,7 @@ test('champs : {rareté} accepté, champ inconnu laissé tel quel, parenthèses 
   assert.equal(fillTemplate('{titre} ({rarete}) {foo}', { titre: 'A', rarete: '' }), 'A {foo}');
 });
 
-test('trop long pour 240 signes : le titre passe au message suivant, aucun n’est perdu', () => {
+test("trop long pour 240 signes : le titre passe au message suivant, aucun n'est perdu", () => {
   const many = Array.from({ length: 10 }, (_, i) => ({
     title: `Un titre vraiment très long pour remplir le chat ${i}`,
     artist: 'Artiste au nom interminable',
@@ -85,7 +85,7 @@ test('rien à annoncer', () => {
   assert.deepEqual(splitAnnouncements([], {}), { messages: [], total: 0 });
 });
 
-test('réglages de l’annonce : bornes, valeurs par défaut, ancien réglage repris', () => {
+test("réglages de l'annonce : bornes, valeurs par défaut, ancien réglage repris", () => {
   assert.deepEqual(normalizeAnnounce(undefined), { ...DEFAULT_ANNOUNCE });
   assert.equal(normalizeAnnounce({ perMessage: 0 }).perMessage, 1);
   assert.equal(normalizeAnnounce({ perMessage: 99 }).perMessage, 10);

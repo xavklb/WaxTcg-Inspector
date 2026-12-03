@@ -6,7 +6,7 @@ import { EXTENSION_DIR, checkExtension, crc32, pngSize, zip } from '../dev/packa
 
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-test('Chrome Web Store : l’extension passe les contrôles avant publication', async () => {
+test("Chrome Web Store : l'extension passe les contrôles avant publication", async () => {
   const { manifest, files, problems } = await checkExtension(EXTENSION_DIR, { packageVersion: pkg.version });
   assert.deepEqual(problems, []);
   assert.ok(files.includes('manifest.json'));
@@ -22,12 +22,12 @@ test('Chrome Web Store : autorisations minimales et lecture seule', async () => 
   assert.equal(manifest.content_security_policy, undefined, 'politique de sécurité par défaut de Manifest V3');
 });
 
-test('taille d’un PNG lue dans son en-tête', async () => {
+test("taille d'un PNG lue dans son en-tête", async () => {
   assert.deepEqual(pngSize(await readFile(new URL('../extension/icons/icon-128.png', import.meta.url))), { width: 128, height: 128 });
   assert.equal(pngSize(Buffer.from('pas une image')), null);
 });
 
-test('.zip : CRC-32 et contenu relu à l’identique', () => {
+test(".zip : CRC-32 et contenu relu à l'identique", () => {
   assert.equal(crc32(Buffer.from('123456789')), 0xcbf43926);
   const entries = [
     { name: 'manifest.json', data: Buffer.from('{"name":"démo"}'.repeat(20)) },
@@ -37,7 +37,6 @@ test('.zip : CRC-32 et contenu relu à l’identique', () => {
   assert.equal(buf.readUInt32LE(0), 0x04034b50);
   assert.deepEqual(zip(entries), buf, 'même contenu → même archive');
 
-  // Relecture par le répertoire central.
   const end = buf.length - 22;
   assert.equal(buf.readUInt32LE(end), 0x06054b50);
   assert.equal(buf.readUInt16LE(end + 10), 2);

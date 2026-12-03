@@ -30,7 +30,7 @@ const T = (id, over = {}) => ({
   ...over,
 });
 
-test('thèmes d’une carte', () => {
+test("thèmes d'une carte", () => {
   assert.deepEqual(themesOf(T(1, { year: 2021, region: 'fr', style: 'rap', title: 'Bandit (feat. Nova)' })), ['recent', 'fr', 'rap', 'feat']);
   assert.deepEqual(themesOf(T(2, { year: 1994, region: 'us', style: 'rock' })), ['vintage', 'abroad', 'rock']);
   assert.deepEqual(themesOf(T(3, { year: 2005, region: 'world', style: 'electro' })), ['y2000', 'abroad', 'electro']);
@@ -74,8 +74,7 @@ test('les 9 questions du jeu sont toutes couvertes', () => {
   assert.deepEqual(Object.keys(card.notes), FACEOFF.criteria.map((c) => c.key));
 });
 
-test('« L’artiste le plus suivi » : vrais fans quand ils sont connus', () => {
-  // L'artiste 1 a le son le plus populaire, mais l'artiste 2 a beaucoup plus de fans.
+test('"L\'artiste le plus suivi" : vrais fans quand ils sont connus', () => {
   const tracks = [T(1, { rank: 900000, artistId: 'a1' }), T(2, { rank: 100000, artistId: 'a2' }), T(3, { rank: 500000, artistId: 'a3' })];
   const approx = buildCards(tracks);
   assert.equal(approx[0].notes.fans, 100);
@@ -86,7 +85,6 @@ test('« L’artiste le plus suivi » : vrais fans quand ils sont connus', () =>
   assert.equal(real[0].notes.fans, 0);
   assert.equal(real[1].facts.fans, 9_000_000);
   assert.deepEqual(factFor(real[1], 'fans'), { kind: 'fans', value: 9_000_000 });
-  // Artiste absent de la liste : note neutre.
   const partial = buildCards(tracks, { fans: { a1: 5_000, a2: 9_000_000 } });
   assert.equal(partial[2].notes.fans, 50);
 });
@@ -112,8 +110,6 @@ test('force : des spécialistes complémentaires battent des clones', () => {
   const card = (id, best) => ({ id: String(id), points: 1, track: { artistId: String(id) }, notes: {}, adj: Array.from({ length: crit }, (_, j) => (j === best ? 100 : 0)) });
   const specialists = [0, 1, 2, 3, 4].map((j) => card(j, j));
   const clones = [0, 1, 2, 3, 4].map((k) => card(10 + k, 0));
-  // 5 critères tirés parmi 9 : chaque spécialiste a 5/9 de chances que son critère tombe,
-  // soit 5 × 5/9 manches gagnées à 100 sur 5 manches. Les clones ne peuvent couvrir qu'une manche.
   assert.ok(Math.abs(deckStrength(specialists) - 500 / 9) < 1e-9);
   assert.ok(Math.abs(deckStrength(clones) - 100 / 9) < 1e-9);
   assert.equal(deckStrength([]), 0);
@@ -241,7 +237,7 @@ test('runDeck : réutilise les fans gardés moins de 24 h', async () => {
   assert.equal(res.fansSource, 'cache');
 });
 
-test('runDeck : sans liste d’artistes, retombe sur l’approximation', async () => {
+test("runDeck : sans liste d'artistes, retombe sur l'approximation", async () => {
   const res = await runDeck(demoApi({ failArtists: true }), DEFAULT_SETTINGS, { now: () => NOW });
   assert.equal(res.fansSource, 'approx');
   assert.ok(res.best.valid);

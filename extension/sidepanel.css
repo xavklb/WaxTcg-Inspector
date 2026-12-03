@@ -1,4 +1,3 @@
-/* Thème sombre et sobre : fond graphite, un seul accent vert, boutons et onglets en pilule. */
 :root {
   --bg: #121212;
   --surface: #181818;
@@ -43,7 +42,7 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-/* En-tête */
+/* header */
 .top {
   position: sticky;
   top: 0;
@@ -227,7 +226,7 @@ h2.section {
   color: var(--text);
 }
 
-/* Cartes de résultat */
+/* cartes */
 .card {
   --rc: #888;
   margin-bottom: 8px;
@@ -388,7 +387,7 @@ details.rejected .card {
   opacity: 0.7;
 }
 
-/* Deck Face to Face */
+/* deck */
 .muted {
   color: var(--muted);
   font-weight: 400;
@@ -443,7 +442,7 @@ details.rejected .card {
   font-size: 12px;
 }
 
-/* Vendre : options et ordre conseillé */
+/* vendre */
 .options {
   display: flex;
   flex-wrap: wrap;
@@ -459,7 +458,7 @@ details.rejected .card {
   font-size: 12px;
 }
 
-/* Cartes demandées */
+/* demandes */
 .quote-post {
   margin: 8px 0 0;
   padding: 6px 10px;
@@ -470,7 +469,7 @@ details.rejected .card {
   overflow-wrap: anywhere;
 }
 
-/* Annonce pour le chat du label */
+/* annonce chat */
 .announce-controls {
   display: flex;
   flex-wrap: wrap;
@@ -531,7 +530,7 @@ details.rejected .card {
   resize: vertical;
 }
 
-/* Réglages */
+/* réglages */
 .settings {
   display: grid;
   gap: 12px;
@@ -570,7 +569,7 @@ details.rejected .card {
   font-size: 11px;
 }
 
-/* Vendre : préremplissage de la vente groupée du site */
+/* préremplissage */
 .prefill {
   margin: 10px 0 14px;
 }
@@ -579,7 +578,7 @@ details.rejected .card {
   margin-top: 6px;
 }
 
-/* Échanges */
+/* échanges */
 .trade-side {
   margin-top: 8px;
 }
@@ -625,7 +624,7 @@ details.rejected .card {
   text-transform: uppercase;
 }
 
-/* Échanges : liste de souhaits */
+/* souhaits */
 .wish-sync {
   margin: 10px 0;
   padding: 10px 12px;

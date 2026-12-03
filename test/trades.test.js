@@ -25,7 +25,7 @@ import { respond, NOW } from '../dev/fixtures.js';
 const track = (id, o = {}) => ({ id: String(id), title: `Titre ${id}`, artist: 'Artiste', artistId: 'a1', rarity: 'hit', ...o });
 const card = (id, value) => ({ track: track(id), value });
 
-test('chat du label : un joueur par pseudo, le plus récent d’abord, sans moi', () => {
+test("chat du label : un joueur par pseudo, le plus récent d'abord, sans moi", () => {
   const out = chatPartners([
     { id: 1, who: 'A', text: 'salut', at: 10 },
     { id: 2, who: 'Moi', text: 'yo', at: 20, mine: true },
@@ -58,13 +58,13 @@ test('cartes à donner : mes cartes en un seul exemplaire, si je le choisis', ()
   const stats = { copies: { 1: [[10, null], [20, null]], 2: [[5, null]], 3: [[7, null]] }, lockedSerials: { 3: [7] }, values: { 1: 100, 2: 200, 3: 300 } };
   assert.deepEqual([...giveableCards({ tracks, stats }).keys()], ['1']);
   const all = giveableCards({ tracks, stats, lastCopies: true });
-  assert.deepEqual([...all.keys()], ['1', '2'], 'un seul exemplaire en coup de cœur n’est jamais donné');
+  assert.deepEqual([...all.keys()], ['1', '2'], "un seul exemplaire en coup de cœur n'est jamais donné");
   assert.equal(all.get('1').last, false);
   assert.equal(all.get('1').spare, 2);
   assert.equal(all.get('2').last, true);
 });
 
-test('correspondance : ses souhaits que je peux donner, mes souhaits qu’il a de libres', () => {
+test("correspondance : ses souhaits que je peux donner, mes souhaits qu'il a de libres", () => {
   const giveable = new Map([['1', card(1, 100)], ['2', card(2, 200)]]);
   const player = { username: 'Lina', wishes: ['2', '9'], cards: { 7: 1, 8: 0 }, tracks: [track(7)] };
   const m = matchPlayer(player, giveable, ['7', '8', '6'], new Map([['6', track(6)]]));
@@ -82,7 +82,7 @@ test('meilleur échange : équilibré, où je reçois le plus', () => {
   assert.ok(d.giveValue >= 1230 / 1.25 && d.giveValue <= 1230 * 1.25);
 });
 
-test('meilleur échange : à valeur égale, un doublon plutôt qu’un dernier exemplaire', () => {
+test("meilleur échange : à valeur égale, un doublon plutôt qu'un dernier exemplaire", () => {
   const last = { ...card(1, 500), last: true };
   const dup = { ...card(2, 500), last: false };
   const d = bestDeal([last, dup], [card(7, 500)]);
@@ -99,13 +99,13 @@ test('meilleur échange : 5 cartes au plus de chaque côté', () => {
   assert.equal(d.fair, true);
 });
 
-test('meilleur échange : sans équilibre, le plus proche s’il reste sous la limite du site (1,5)', () => {
+test("meilleur échange : sans équilibre, le plus proche s'il reste sous la limite du site (1,5)", () => {
   const d = bestDeal([card(1, 100)], [card(7, 140), card(8, 900)]);
   assert.equal(d.fair, false, '1,4 : accepté par le site, mais pas équilibré');
   assert.deepEqual(d.want.map((c) => c.track.id), ['7']);
   assert.equal(d.gap, 40);
   assert.equal(bestDeal([card(1, 100)], [card(7, 160)]), null, '1,6 : le site refuserait');
-  assert.equal(bestDeal([card(1, 160)], [card(7, 100)]), null, 'dans l’autre sens aussi');
+  assert.equal(bestDeal([card(1, 160)], [card(7, 100)]), null, "dans l'autre sens aussi");
   assert.equal(bestDeal([card(1, 150)], [card(7, 100)]).fair, false, '1,5 tout juste : accepté');
   assert.equal(bestDeal([card(1, 25)], [card(7, 260), card(8, 900)]), null);
   assert.equal(bestDeal([], [card(7, 1)]), null);
@@ -137,7 +137,7 @@ test('échanges en cours : joueurs écartés et cartes promises retirées', () =
   assert.equal(left.get('7003').spare, 1);
 });
 
-test('lien d’échange du site', () => {
+test("lien d'échange du site", () => {
   assert.equal(tradeLink('Lina_92', ['7003', '7004'], ['7200']), '#echange/Lina_92/7003,7004/7200');
   assert.equal(tradeLink('-MZ- x', [], ['1']), '#echange/-MZ-%20x/-/1');
   assert.ok(TRADE_LINK_RE.test(tradeLink('Kenzo', ['1'], ['2'])));
@@ -181,31 +181,29 @@ test('runTrades : chat du label seul, échanges dans les deux sens', async () =>
   assert.ok(!api.calls.includes('/api/players/Kenzo'));
   assert.equal(res.notFound, 1);
   assert.ok(!api.calls.includes('/api/players/Moi'));
-  // Sans mes coups de cœur ni mes artistes protégés, je ne peux donner à Lina_92 que Face B (25 ♫)
-  // contre ses cartes à 260 ♫ et plus : le site refuserait, l'échange n'est pas proposé.
   assert.deepEqual(res.trades, []);
   assert.equal(res.unbalanced, 1);
   assert.deepEqual(res.oneWay, { theyWant: 0, theyHave: 1 });
   assert.deepEqual(api.calls.filter((p) => p.startsWith('/api/trades')), ['/api/trades'], 'lecture seule : aucune proposition envoyée');
 });
 
-test('runTrades : avec mes cartes likées, l’échange équilibré avec Lina_92', async () => {
+test("runTrades : avec mes cartes likées, l'échange équilibré avec Lina_92", async () => {
   const res = await runTrades(fakeApi(), { ...DEFAULT_SETTINGS, tradeLikedArtists: true, tradeLikedSongs: true }, opts);
   const lina = res.trades.find((t) => t.who === 'Lina_92');
   assert.equal(lina.deal.fair, true);
   assert.deepEqual(lina.deal.give.map((c) => c.track.id).sort(), ['7003', '7004']);
   assert.deepEqual(lina.deal.want.map((c) => c.track.id).sort(), ['7300', '7301']);
-  assert.equal(res.oneWay.theyWant, 1, 'Prod cherche Gravité (artiste protégé) mais n’a rien de ma liste');
+  assert.equal(res.oneWay.theyWant, 1, "Prod cherche Gravité (artiste protégé) mais n'a rien de ma liste");
 });
 
 test('runTrades : par défaut, aussi mes cartes en un seul exemplaire', async () => {
   const res = await runTrades(fakeApi(), DEFAULT_SETTINGS, opts);
   const nadia = res.trades.find((t) => t.who === 'Nadia');
-  assert.ok(nadia, 'Nadia cherche deux cartes que je n’ai qu’en un exemplaire');
+  assert.ok(nadia, "Nadia cherche deux cartes que je n'ai qu'en un exemplaire");
   assert.equal(nadia.deal.fair, true);
   assert.deepEqual(nadia.deal.give.map((c) => [c.track.id, c.last]).sort(), [['7002', true], ['7005', true]]);
   assert.deepEqual(nadia.deal.want.map((c) => c.track.id), ['7303']);
-  assert.equal(res.trades[0].who, 'Nadia', 'équilibré, et c’est là que je reçois le plus');
+  assert.equal(res.trades[0].who, 'Nadia', "équilibré, et c'est là que je reçois le plus");
   const off = await runTrades(fakeApi(), { ...DEFAULT_SETTINGS, tradeLastCopies: false }, opts);
   assert.ok(!off.trades.some((t) => t.who === 'Nadia'));
 });
@@ -217,7 +215,7 @@ test('runTrades : limite le nombre de profils lus', async () => {
   assert.equal(api.calls.filter((p) => p.startsWith('/api/players/')).length, 2);
 });
 
-test('possesseurs d’une carte : sans moi, sans les exemplaires en vente', () => {
+test("possesseurs d'une carte : sans moi, sans les exemplaires en vente", () => {
   const info = { all: [
     { serial: 1, owner: 'A', price: null },
     { serial: 2, owner: 'A', price: null },
@@ -252,7 +250,7 @@ test('joueurs de plusieurs sources : réunis par pseudo, chat puis mur WAX FM pu
   assert.ok(!out.some((c) => c.who === 'Moi'));
 });
 
-test('runTrades : le mur WAX FM et les possesseurs de mes souhaits trouvent d’autres joueurs', async () => {
+test("runTrades : le mur WAX FM et les possesseurs de mes souhaits trouvent d'autres joueurs", async () => {
   const api = fakeApi();
   const res = await runTrades(api, DEFAULT_SETTINGS, opts);
   assert.deepEqual(res.bySource, { chat: 4, wall: 5, owners: 5 });
@@ -261,7 +259,7 @@ test('runTrades : le mur WAX FM et les possesseurs de mes souhaits trouvent d’
   assert.deepEqual(res.trades.map((t) => [t.source, t.who]), [['chat', 'Nadia'], ['wall', 'MawKuro'], ['owners', 'Zoe']]);
   assert.ok(!res.trades.some((t) => t.who === 'Kenzo'), 'échange déjà en cours avec Kenzo');
   const who = res.trades.map((t) => t.who);
-  assert.ok(who.includes('Zoe'), 'Zoe n’écrit pas dans le chat mais a une carte de ma liste');
+  assert.ok(who.includes('Zoe'), "Zoe n'écrit pas dans le chat mais a une carte de ma liste");
   assert.ok(who.includes('MawKuro'), 'MawKuro cherche une de mes cartes sur le mur WAX FM');
   assert.deepEqual(res.trades.find((t) => t.who === 'Zoe').sources, ['owners']);
   assert.equal(res.trades.find((t) => t.who === 'Zoe').deal.fair, true);
@@ -283,7 +281,7 @@ test('runTrades : une seule source à la fois', async () => {
   );
 });
 
-test('runTrades : les profils les plus prometteurs d’abord quand on en lit peu', async () => {
+test("runTrades : les profils les plus prometteurs d'abord quand on en lit peu", async () => {
   const api = fakeApi();
   await runTrades(api, { ...DEFAULT_SETTINGS, maxTradeProfiles: 3 }, opts);
   const read = api.calls.filter((p) => p.startsWith('/api/players/')).map((p) => decodeURIComponent(p.split('/').pop()));
@@ -302,7 +300,7 @@ test('possesseurs : cartes trop courantes écartées, au moins N de mes souhaits
 
 test('mémoire des profils lus : délai, puis relecture ; tout est relu si ma liste ou mes choix changent', () => {
   const sig = tradeMemorySig(['2', '1'], { tradeLastCopies: true });
-  assert.equal(sig, tradeMemorySig(['1', '2'], { tradeLastCopies: true }), 'l’ordre de la liste ne compte pas');
+  assert.equal(sig, tradeMemorySig(['1', '2'], { tradeLastCopies: true }), "l'ordre de la liste ne compte pas");
   const H = 3_600_000;
   const raw = { sig, players: { lina: 0, zoe: 20 * H } };
   const m = loadTradeMemory(raw, sig, 25 * H, 24 * H);
@@ -312,7 +310,7 @@ test('mémoire des profils lus : délai, puis relecture ; tout est relu si ma li
   assert.deepEqual(loadTradeMemory(null, sig, 0, H), { sig, players: {} });
 });
 
-test('runTrades : chaque analyse lit d’autres joueurs, puis relit les premiers après le délai', async () => {
+test("runTrades : chaque analyse lit d'autres joueurs, puis relit les premiers après le délai", async () => {
   let saved = null;
   const tradeMemory = { get: async () => saved, set: async (m) => { saved = structuredClone(m); } };
   const H = 3_600_000;
@@ -327,7 +325,7 @@ test('runTrades : chaque analyse lit d’autres joueurs, puis relit les premiers
   const skipped = first.read.filter((w) => !first.res.trades.some((t) => t.who === w));
   assert.ok(skipped.length > 0);
   assert.ok(skipped.every((w) => !second.read.includes(w)), 'les profils sans échange ne sont pas relus tout de suite');
-  assert.ok(second.read.some((w) => !first.read.includes(w)), 'd’autres joueurs sont lus à leur place');
+  assert.ok(second.read.some((w) => !first.read.includes(w)), "d'autres joueurs sont lus à leur place");
   assert.ok(first.res.trades.every((t) => second.res.trades.some((x) => x.who === t.who)), 'les échanges possibles restent affichés');
   assert.equal(second.res.recentlyRead, skipped.length);
   const later = await reads(NOW + 30 * H);
@@ -337,7 +335,7 @@ test('runTrades : chaque analyse lit d’autres joueurs, puis relit les premiers
 
 test('runTrades : possesseurs ciblés', async () => {
   const res = await runTrades(fakeApi(), DEFAULT_SETTINGS, opts);
-  assert.equal(res.fewWishes, 1, 'Ghost2 n’a qu’une carte de ma liste');
+  assert.equal(res.fewWishes, 1, "Ghost2 n'a qu'une carte de ma liste");
   assert.ok(res.trades.some((t) => t.who === 'Zoe'), 'Zoe en a deux');
   const strict = await runTrades(fakeApi(), { ...DEFAULT_SETTINGS, tradeOwnersMaxPerCard: 2 }, opts);
   assert.equal(strict.commonCards, 1, 'la carte aux 3 possesseurs est ignorée');
@@ -351,5 +349,5 @@ test('runTrades : aucun échange proposé au-delà de la limite du site', async 
     const { giveValue, wantValue } = t.deal;
     assert.ok(Math.max(giveValue, wantValue) <= 1.5 * Math.min(giveValue, wantValue), `${t.who} : ${giveValue} contre ${wantValue}`);
   }
-  assert.equal(res.unbalanced, 1, 'Lina_92 : seulement Disque d’or (2 400 ♫) contre 1 160 ♫');
+  assert.equal(res.unbalanced, 1, "Lina_92 : seulement Disque d'or (2 400 ♫) contre 1 160 ♫");
 });

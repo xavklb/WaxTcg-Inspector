@@ -1,5 +1,3 @@
-// Lecture de l'API WAX via l'onglet waxtcg.com ouvert (voir content.js).
-// Une requête à la fois, avec une pause minimum entre deux requêtes, et un cache court.
 import { DEFAULT_SETTINGS, MIN_DELAY_MS } from './constants.js';
 
 const WAX_TABS = 'https://waxtcg.com/*';
@@ -25,7 +23,6 @@ export class WaxApi {
     this.onRequest = null;
   }
 
-  /** Annule les requêtes en attente (la requête en cours se termine). */
   abort() {
     this.aborted = true;
   }
@@ -62,14 +59,14 @@ export class WaxApi {
         this.lastAt = Date.now();
       }
       if (!res) {
-        throw new WaxError('NO_BRIDGE', 'Recharge l’onglet WAX (F5) pour activer l’extension, puis relance.');
+        throw new WaxError('NO_BRIDGE', "Recharge l'onglet WAX (F5) pour activer l'extension, puis relance.");
       }
       this.count += 1;
       this.onRequest?.(this.count, path);
 
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) {
-          throw new WaxError('AUTH', 'Connecte-toi à WAX dans l’onglet ouvert, puis relance.');
+          throw new WaxError('AUTH', "Connecte-toi à WAX dans l'onglet ouvert, puis relance.");
         }
         if (res.status === 429) {
           throw new WaxError('RATE', 'Le site demande de ralentir : attends une minute et augmente le délai dans les réglages.');
@@ -85,7 +82,6 @@ export class WaxApi {
     return p;
   }
 
-  /** Demande à l'onglet WAX de préremplir la vente groupée (voir prefill.js). Ne met rien en vente. */
   async prefillSell(items, hours) {
     const tab = await this.findTab();
     await chrome.tabs.update(tab.id, { active: true });
@@ -95,12 +91,11 @@ export class WaxApi {
     } catch {
       res = null;
     }
-    if (!res) throw new WaxError('NO_BRIDGE', 'Recharge l’onglet WAX (F5) pour activer l’extension, puis relance.');
+    if (!res) throw new WaxError('NO_BRIDGE', "Recharge l'onglet WAX (F5) pour activer l'extension, puis relance.");
     if (!res.ok) throw new WaxError('PREFILL', res.error ?? 'Préremplissage impossible.');
     return res;
   }
 
-  /** Ouvre « Nouvel échange » déjà rempli dans l'onglet WAX (la page se recharge). Rien n'est envoyé. */
   async openTrade(link) {
     const tab = await this.findTab();
     await chrome.tabs.update(tab.id, { active: true });
@@ -110,14 +105,10 @@ export class WaxApi {
     } catch {
       res = null;
     }
-    if (!res) throw new WaxError('NO_BRIDGE', 'Recharge l’onglet WAX (F5) pour activer l’extension, puis relance.');
-    if (!res.ok) throw new WaxError('TRADE', res.error ?? 'Impossible d’ouvrir l’échange.');
+    if (!res) throw new WaxError('NO_BRIDGE', "Recharge l'onglet WAX (F5) pour activer l'extension, puis relance.");
+    if (!res.ok) throw new WaxError('TRADE', res.error ?? "Impossible d'ouvrir l'échange.");
   }
 
-  /**
-   * Ajoute une carte à ma liste de souhaits avec le bouton « Me prévenir si en vente » de sa fiche, sur le site (wish.js).
-   * Renvoie { ok, added | already | skipped, humanCheck, error }.
-   */
   async wishCard(trackId) {
     const tab = await this.findTab();
     let res;
@@ -126,18 +117,16 @@ export class WaxApi {
     } catch {
       res = null;
     }
-    if (!res) throw new WaxError('NO_BRIDGE', 'Recharge l’onglet WAX (F5) pour activer l’extension, puis relance.');
+    if (!res) throw new WaxError('NO_BRIDGE', "Recharge l'onglet WAX (F5) pour activer l'extension, puis relance.");
     return res;
   }
 
-  /** Montre l'onglet WAX (les fiches s'y ouvrent) ; `close` referme la fiche ouverte. */
   async showWaxTab({ close = false } = {}) {
     const tab = await this.findTab();
     await chrome.tabs.update(tab.id, { active: true });
     if (close) await chrome.tabs.sendMessage(tab.id, { type: 'wax-inspector:close-card' }).catch(() => {});
   }
 
-  /** Oublie une réponse gardée en cache (ex. ma liste de souhaits après l'avoir modifiée). */
   forget(path) {
     this.cache.delete(path);
   }

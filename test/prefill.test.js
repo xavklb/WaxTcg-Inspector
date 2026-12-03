@@ -14,16 +14,15 @@ const sale = (id, o = {}) => ({
   stats: { recentMedian: 700, count7d: 3 },
   ...o,
 });
-// Ventes récentes autour de 700 ♫.
 const history = [1, 2, 3].map((h) => ({ at: Date.now() - h * 3_600_000, price: 700 }));
 const detail = (listings, o = {}) => ({ quote: 500, range: { min: 375, max: 1000 }, listings, history, ...o });
 
-test('prix : 1 ♫ sous l’annonce la moins chère', () => {
+test("prix : 1 ♫ sous l'annonce la moins chère", () => {
   const fp = frontPrice(sale(1));
   assert.equal(fp.price, 599);
   assert.equal(fp.front, true);
   assert.equal(fp.net, 599 - 30);
-  assert.equal(fp.gain, 569 - 30, 'gain par rapport au recyclage d’un Hit (30 ♫)');
+  assert.equal(fp.gain, 569 - 30, "gain par rapport au recyclage d'un Hit (30 ♫)");
 });
 
 test('prix : relu sur la fiche fraîche, sans compter mes annonces', () => {
@@ -47,17 +46,17 @@ test('prix : on ne suit pas des vendeurs trop chers', () => {
   assert.equal(frontPrice(sale(1), detail([{ price: 690 }])).capped, false);
 });
 
-test('prix : personne d’autre ne la vend → prix conseillé', () => {
+test("prix : personne d'autre ne la vend → prix conseillé", () => {
   const fp = frontPrice(sale(1, { price: 650 }), detail([{ price: 400, mine: true }]));
   assert.equal(fp.cheapest, null);
   assert.equal(fp.price, 650);
-  assert.match(prefillNote(sale(1), fp), /personne d’autre ne la vend/);
+  assert.match(prefillNote(sale(1), fp), /personne d'autre ne la vend/);
 });
 
 test('préremplissage : tout ce qui rapporte plus que le recyclage, sauf les numéros en coup de cœur', () => {
   assert.equal(prefillBlocker(sale(1)), null);
   assert.equal(prefillBlocker(sale(2, { duplicates: 0 })), null, 'dernier exemplaire : le site demande confirmation');
-  assert.equal(prefillBlocker(sale(3, { listedByMe: 1 })), null, 'un exemplaire de plus d’un titre déjà en vente');
+  assert.equal(prefillBlocker(sale(3, { listedByMe: 1 })), null, "un exemplaire de plus d'un titre déjà en vente");
   assert.equal(prefillBlocker(sale(4, { verdict: 'recycle' })), null, 'rentable une fois au prix du moins cher − 1');
   assert.match(prefillBlocker(sale(5, { sellIsFavorite: true })), /coup de cœur/);
   assert.match(prefillBlocker(sale(6, { listedByMe: 1, duplicates: 0 })), /déjà en vente/);

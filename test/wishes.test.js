@@ -6,13 +6,13 @@ import { respond, NOW } from '../dev/fixtures.js';
 
 const t = (id, rarity, rank = 0) => ({ id: String(id), title: `Titre ${id}`, artist: 'A', artistId: '1', rarity, rank });
 
-test('discographie : les titres des albums de l’artiste', () => {
+test("discographie : les titres des albums de l'artiste", () => {
   const sheet = { albums: [{ trackIds: ['1', '2'] }], tracks: [t(1, 'hit'), t(2, 'or'), t(9, 'demo')] };
-  assert.deepEqual(sheetTracks(sheet).map((x) => x.id), ['1', '2'], 'un titre hors de ses albums n’est pas gardé');
+  assert.deepEqual(sheetTracks(sheet).map((x) => x.id), ['1', '2'], "un titre hors de ses albums n'est pas gardé");
   assert.deepEqual(sheetTracks(null), []);
 });
 
-test('cartes à souhaiter : ni dans mon classeur, ni déjà souhaitées ; les plus rares d’abord', () => {
+test("cartes à souhaiter : ni dans mon classeur, ni déjà souhaitées ; les plus rares d'abord", () => {
   const tracksByArtist = new Map([
     ['1', [t(1, 'hit', 10), t(2, 'or', 5), t(3, 'demo', 99), t(4, 'or', 50)]],
     ['2', [t(4, 'or', 50), t(5, 'single')]], // un featuring peut apparaître chez deux artistes
@@ -34,7 +34,7 @@ function fakeApi() {
   };
 }
 
-test('findLikedWishes : cartes de mes artistes likés que je n’ai pas', async () => {
+test("findLikedWishes : cartes de mes artistes likés que je n'ai pas", async () => {
   const res = await findLikedWishes(fakeApi(), { now: () => NOW });
   assert.equal(res.liked, 1);
   assert.deepEqual(res.missing.map((x) => x.id), ['7400', '7401'], '7001 est dans mon classeur');

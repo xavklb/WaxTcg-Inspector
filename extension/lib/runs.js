@@ -1,5 +1,3 @@
-// Les trois analyses du panneau. Chacune lit l'API via `api.get(path)` (voir api.js)
-// puis délègue les calculs à analysis.js. Aucune action de jeu n'est jamais envoyée.
 import { FACEOFF, MARKET, RARITIES, RARITY } from './constants.js';
 import { buildCards, cheatSheet, deckPoints, deckStrength, findBestDeck, isValidDeck } from './deck.js';
 import {
@@ -60,7 +58,6 @@ function wallet(game) {
 
 const budgetOf = (settings, w) => (settings.budget > 0 ? settings.budget : w.notes);
 
-/** Horloge alignée sur le serveur (les dates de l'historique sont celles du serveur). */
 function serverClock(serverNow, now) {
   const offset = Number.isFinite(serverNow) ? serverNow - now() : 0;
   return () => now() + offset;
@@ -68,9 +65,8 @@ function serverClock(serverNow, now) {
 
 const okFirst = (cmp) => (a, b) => Number(b.ok) - Number(a.ok) || cmp(a, b);
 
-/** Achat sous la cote puis revente : quels titres acheter, et jusqu'à quel prix. */
 export async function runBuy(api, settings, { now = Date.now, progress = () => {} } = {}) {
-  progress('Lecture de ton solde…');
+  progress('Lecture de ton solde...');
   const game = await api.get('/api/game');
   const clock = serverClock(game?.serverNow, now);
   const w = wallet(game);
@@ -79,7 +75,7 @@ export async function runBuy(api, settings, { now = Date.now, progress = () => {
 
   const items = new Map();
   for (const [i, r] of rarities.entries()) {
-    progress(`Lecture du Marché : ${RARITY[r].label} (${i + 1}/${rarities.length})…`);
+    progress(`Lecture du Marché : ${RARITY[r].label} (${i + 1}/${rarities.length})...`);
     const qs = new URLSearchParams({
       sort: 'price',
       count: String(settings.scanCount),
@@ -98,7 +94,7 @@ export async function runBuy(api, settings, { now = Date.now, progress = () => {
   const top = candidates.slice(0, settings.maxDetails);
   const results = [];
   for (const [i, c] of top.entries()) {
-    progress(`Ventes récentes : ${c.track.title} (${i + 1}/${top.length})…`);
+    progress(`Ventes récentes : ${c.track.title} (${i + 1}/${top.length})...`);
     const detail = await api.get(`/api/market/${c.track.id}`, { ttlMs: DETAIL_TTL });
     const ev = evaluateFlip(detail, c.track, clock(), { ...settings, budget });
     if (ev) results.push(ev);
@@ -107,14 +103,13 @@ export async function runBuy(api, settings, { now = Date.now, progress = () => {
   return { at: now(), wallet: w, budget, scanned: items.size, screened: candidates.length, checked: top.length, results };
 }
 
-/** Enchères (Or et plus) qui se terminent bientôt sous leur valeur de revente. */
 export async function runAuctions(api, settings, { now = Date.now, progress = () => {} } = {}) {
-  progress('Lecture de ton solde…');
+  progress('Lecture de ton solde...');
   const game = await api.get('/api/game');
   const w = wallet(game);
   const budget = budgetOf(settings, w);
 
-  progress('Lecture des enchères…');
+  progress('Lecture des enchères...');
   const data = await api.get('/api/auctions', { ttlMs: 30_000 });
   const serverNow = Number.isFinite(data?.serverNow) ? data.serverNow : now();
   const open = data?.open ?? [];
@@ -123,7 +118,7 @@ export async function runAuctions(api, settings, { now = Date.now, progress = ()
 
   const results = [];
   for (const [i, a] of top.entries()) {
-    progress(`Ventes récentes : ${a.track.title} (${i + 1}/${top.length})…`);
+    progress(`Ventes récentes : ${a.track.title} (${i + 1}/${top.length})...`);
     const detail = await api.get(`/api/market/${a.track.id}`, { ttlMs: DETAIL_TTL });
     results.push(evaluateAuction(a, detail, serverNow, { ...settings, budget }));
   }
@@ -143,15 +138,10 @@ function summarizeDeck(cards) {
 
 const MAX_SNEP_SEARCHES = 80;
 
-/**
- * Certifications SNEP pas encore appliquées par WAX : lit le dernier lot de singles certifiés
- * sur snepmusique.com (`fetchText`), cherche chaque titre dans WAX et garde ceux encore
- * sous leur nouvelle rareté.
- */
 export async function runSnep(api, settings, { now = Date.now, progress = () => {}, fetchText } = {}) {
   if (typeof fetchText !== 'function') throw new Error('Lecture du site du SNEP indisponible.');
 
-  progress('Lecture des certifications du SNEP…');
+  progress('Lecture des certifications du SNEP...');
   const certs = [];
   for (let page = 1; page <= 3; page += 1) {
     const items = parseSnepHtml(await fetchText(snepSinglesUrl(page))).filter((c) => /single/i.test(c.category));
@@ -167,10 +157,8 @@ export async function runSnep(api, settings, { now = Date.now, progress = () => 
     const t = Date.parse(`${latestPost?.[0]?.date_gmt}Z`);
     publishedAt = Number.isFinite(t) ? t : null;
   } catch {
-    // information facultative
   }
 
-  // Le dernier lot : les certifications constatées dans les 6 jours avant la plus récente.
   const latestCertifiedOn = certs.reduce((m, c) => (c.certifiedOn && c.certifiedOn > m ? c.certifiedOn : m), '');
   const cutoff = isoMinusDays(latestCertifiedOn, 6);
   const seen = new Set();
@@ -191,11 +179,9 @@ export async function runSnep(api, settings, { now = Date.now, progress = () => 
   const unmatched = [];
   const toCheck = batch.slice(0, MAX_SNEP_SEARCHES);
   for (const [i, cert] of toCheck.entries()) {
-    progress(`Recherche dans WAX : ${cert.title} (${i + 1}/${toCheck.length})…`);
+    progress(`Recherche dans WAX : ${cert.title} (${i + 1}/${toCheck.length})...`);
     const search = (q) => api.get(`/api/search?q=${encodeURIComponent(q)}`, { ttlMs: 10 * 60_000 });
     let track = matchTrack(cert, (await search(searchQuery(cert)))?.tracks ?? []);
-    // Titre trop courant (ex. « Christophe » d'Orelsan, noyé parmi les sons du chanteur Christophe) :
-    // seconde recherche par l'artiste principal.
     if (!track && artistQuery(cert)) track = matchTrack(cert, (await search(artistQuery(cert)))?.tracks ?? []);
     if (!track) {
       unmatched.push(cert);
@@ -224,13 +210,12 @@ export async function runSnep(api, settings, { now = Date.now, progress = () => 
   };
 }
 
-/** Fans de tous les artistes de ma collection (/api/artists?started=1, 60 par page comme le site). */
 export async function fetchArtistFans(api, { progress = () => {}, maxPages = 40 } = {}) {
   const size = FACEOFF.artistsPageSize;
   const fans = {};
   let pages = null;
   for (let page = 0; page < maxPages && (pages == null || page < pages); page += 1) {
-    progress(`Fans des artistes (${page + 1}/${pages ?? '…'})…`);
+    progress(`Fans des artistes (${page + 1}/${pages ?? '...'})...`);
     const qs = new URLSearchParams({ started: '1', offset: String(page * size), limit: String(size) });
     const data = await api.get(`/api/artists?${qs}`, { ttlMs: FACEOFF.fansCacheMs });
     pages = Math.ceil((Number(data?.total) || 0) / size);
@@ -243,18 +228,13 @@ export async function fetchArtistFans(api, { progress = () => {}, maxPages = 40 
   return fans;
 }
 
-/**
- * Face to Face : le meilleur deck de 5 cartes de ma collection, comparé à mon deck actuel.
- * `fansCache` ({get, set}, optionnel) garde les fans des artistes 24 h entre deux analyses.
- */
 export async function runDeck(api, settings, { now = Date.now, progress = () => {}, fansCache = null } = {}) {
-  progress('Lecture de ta collection…');
+  progress('Lecture de ta collection...');
   const game = await api.get('/api/game');
   const stats = await api.get('/api/stats');
-  progress('Lecture de ton deck Face to Face…');
+  progress('Lecture de ton deck Face to Face...');
   const faceoff = await api.get('/api/faceoff', { ttlMs: 30_000 });
 
-  // « L'artiste le plus suivi gagne » : il faut le vrai nombre de fans de chaque artiste.
   let fans = {};
   let fansSource = 'approx';
   let fansAt = null;
@@ -275,7 +255,7 @@ export async function runDeck(api, settings, { now = Date.now, progress = () => 
     }
   }
 
-  progress('Recherche du meilleur deck…');
+  progress('Recherche du meilleur deck...');
   await new Promise((resolve) => setTimeout(resolve, 0)); // laisse le message s'afficher
   const cards = buildCards(game?.tracks ?? [], { values: stats?.values ?? {}, fans });
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -297,17 +277,12 @@ export async function runDeck(api, settings, { now = Date.now, progress = () => 
   };
 }
 
-/**
- * Mes annonces à corriger, et les cartes de ma collection à mettre en vente, les plus intéressantes d'abord :
- * doublons, cartes « hype » et cartes demandées (souhaits du Marché, annonces « Cherche » de WAX FM).
- * Selon les réglages, les cartes en coup de cœur et les titres de mes artistes protégés sont écartés.
- */
 export async function runSell(api, settings, { now = Date.now, progress = () => {} } = {}) {
-  progress('Lecture de ta collection…');
+  progress('Lecture de ta collection...');
   const game = await api.get('/api/game');
   const clock = serverClock(game?.serverNow, now);
   const stats = await api.get('/api/stats');
-  progress('Lecture de tes annonces…');
+  progress('Lecture de tes annonces...');
   const market = await api.get('/api/market?sort=recent&count=90', { ttlMs: 30_000 });
 
   const tracks = new Map();
@@ -317,21 +292,19 @@ export async function runSell(api, settings, { now = Date.now, progress = () => 
   const listings = [];
   for (const [i, l] of open.entries()) {
     const track = tracks.get(l.trackId) ?? { id: l.trackId, title: `Titre ${l.trackId}`, artist: '', rarity: null };
-    progress(`Tes annonces : ${track.title} (${i + 1}/${open.length})…`);
+    progress(`Tes annonces : ${track.title} (${i + 1}/${open.length})...`);
     const detail = await api.get(`/api/market/${l.trackId}`, { ttlMs: DETAIL_TTL });
     listings.push(reviewListing(l, detail, track, clock()));
   }
   const rank = { undercut: 0, high: 1, low: 2, ok: 3 };
   listings.sort((a, b) => rank[a.status] - rank[b.status] || a.hoursLeft - b.hoursLeft);
 
-  // Un numéro déjà en vente n'est jamais proposé une seconde fois.
   const listedSerials = {};
   for (const r of listings) if (r.serial != null) (listedSerials[String(r.listing.trackId)] ??= []).push(r.serial);
   const owned = withoutListed(stats, listedSerials);
   const listedTracks = new Set(open.map((l) => String(l.trackId)));
 
-  // Cartes demandées : les plus souhaitées du Marché et les annonces « Cherche » du mur WAX FM.
-  progress('Lecture des cartes demandées…');
+  progress('Lecture des cartes demandées...');
   let wallPosts = [];
   try {
     wallPosts = (await api.get('/api/wall', { ttlMs: 30_000 }))?.posts ?? [];
@@ -349,24 +322,21 @@ export async function runSell(api, settings, { now = Date.now, progress = () => 
   const demand = demandCandidates({ wanted: market?.wanted ?? [], wallPosts, tracks: game?.tracks ?? [], stats: owned, protectedArtists });
   const { kept, liked } = filterSaleCandidates(mergeSaleCandidates(collection, demand.mine), settings);
 
-  // Les fiches du Marché (1 requête chacune) vont aux cartes les plus prometteuses.
   const ranked = [...kept].sort((a, b) => preScore(b) - preScore(a));
   const top = ranked.slice(0, settings.maxDetails);
   const sales = [];
   for (const [i, c] of top.entries()) {
-    progress(`Ta collection : ${c.track.title} (${i + 1}/${top.length})…`);
+    progress(`Ta collection : ${c.track.title} (${i + 1}/${top.length})...`);
     const detail = await api.get(`/api/market/${c.track.id}`, { ttlMs: DETAIL_TTL });
     sales.push(evaluateSale(c, detail, clock()));
   }
 
-  // Vente groupée : tant qu'il manque des ventes pour remplir les places libres, on lit d'autres fiches.
-  // Un numéro en coup de cœur ne peut pas être prérempli : inutile de lire sa fiche.
   const free = Math.max(0, MARKET.maxOpenListings - open.length);
   const extra = ranked.slice(top.length).filter((c) => !c.sellIsFavorite).slice(0, PREFILL_EXTRA_DETAILS);
   for (const c of extra) {
     const ready = prefillPlan(sales, free).length;
     if (ready >= free) break;
-    progress(`Places d’annonce à remplir : ${ready}/${free} · ${c.track.title}…`);
+    progress(`Places d'annonce à remplir : ${ready}/${free} · ${c.track.title}...`);
     const detail = await api.get(`/api/market/${c.track.id}`, { ttlMs: DETAIL_TTL });
     sales.push(evaluateSale(c, detail, clock()));
   }
@@ -390,16 +360,11 @@ export async function runSell(api, settings, { now = Date.now, progress = () => 
   };
 }
 
-/**
- * Échanges : les joueurs du chat du label, du mur WAX FM et ceux qui possèdent des cartes de ma liste de souhaits
- * (selon les sources choisies). Pour chacun, ce qu'il cherche parmi mes cartes et ce qu'il a de ma liste de souhaits,
- * l'échange le plus intéressant et équilibré, et le lien qui ouvre « Nouvel échange » déjà rempli sur le site.
- */
 export async function runTrades(api, settings, { now = Date.now, progress = () => {}, tradeMemory = null } = {}) {
   const use = { chat: settings.tradeFromChat !== false, wall: settings.tradeFromWall !== false, owners: settings.tradeFromOwners !== false };
-  if (!use.chat && !use.wall && !use.owners) throw new Error('Choisis au moins une source de joueurs : chat du label, mur WAX FM ou possesseurs de tes souhaits.');
+  if (!use.chat && !use.wall && !use.owners) throw new Error('Coche au moins une source (chat, WAX FM ou possesseurs).');
 
-  progress('Lecture de ta collection et de ta liste de souhaits…');
+  progress('Lecture de ta collection et de ta liste de souhaits...');
   const game = await api.get('/api/game');
   const stats = await api.get('/api/stats');
   const market = await api.get('/api/market?sort=recent&count=90', { ttlMs: 30_000 });
@@ -410,11 +375,9 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
   } catch (e) {
     if (e?.code === 'ABORTED') throw e;
   }
-  // Échanges déjà en cours : ces joueurs ne sont pas reproposés, et mes cartes promises ne sont pas redonnées.
-  progress('Lecture de tes échanges en cours…');
+  progress('Lecture de tes échanges en cours...');
   const inProgress = tradesInProgress((await api.get('/api/trades', { ttlMs: 30_000 }))?.trades);
 
-  // Un numéro déjà en vente n'est plus dans le classeur : il ne peut pas être donné.
   const listedSerials = {};
   for (const l of market?.mine?.listings ?? []) {
     if (l.status === 'open' && l.serial != null) (listedSerials[String(l.trackId)] ??= []).push(l.serial);
@@ -431,18 +394,17 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
   const wishTracks = new Map(wishes.filter((w) => w?.track?.id).map((w) => [String(w.track.id), w.track]));
   const myWishIds = [...wishTracks.keys()];
 
-  // Sources de joueurs.
   let chat = [];
   let label = null;
   if (use.chat) {
-    progress('Lecture du chat du label…');
+    progress('Lecture du chat du label...');
     const data = await api.get('/api/labels/chat?after=0', { ttlMs: 30_000 });
     label = data?.label ?? null;
     if (label) chat = chatPartners(data.messages);
   }
   let wallPosts = [];
   if (use.wall) {
-    progress('Lecture du mur WAX FM…');
+    progress('Lecture du mur WAX FM...');
     try {
       wallPosts = (await api.get('/api/wall', { ttlMs: 30_000 }))?.posts ?? [];
     } catch (e) {
@@ -453,7 +415,7 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
   if (use.owners) {
     const ids = myWishIds.slice(0, TRADE_MAX_WISH_CARDS);
     for (const [i, id] of ids.entries()) {
-      progress(`Possesseurs de tes souhaits : ${wishTracks.get(id)?.title ?? id} (${i + 1}/${ids.length})…`);
+      progress(`Possesseurs de tes souhaits : ${wishTracks.get(id)?.title ?? id} (${i + 1}/${ids.length})...`);
       try {
         owners.set(id, cardOwners(await api.get(`/api/cards/${id}`, { ttlMs: DETAIL_TTL })));
       } catch (e) {
@@ -461,7 +423,6 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
       }
     }
   }
-  // Cartes trop courantes : leurs milliers de possesseurs noieraient les autres.
   const limited = limitOwners(owners, settings.tradeOwnersMaxPerCard);
   const found = tradeCandidates({
     chat,
@@ -471,8 +432,6 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     wishes: new Set(myWishIds),
     me: game?.account ?? '',
   });
-  // Les places libérées vont aux joueurs suivants : échanges en cours, possesseurs de trop peu de mes souhaits
-  // et profils lus récemment sans échange possible ne sont pas relus.
   const recheckMs = settings.tradeRecheckHours * 3_600_000;
   const memory = loadTradeMemory(await tradeMemory?.get?.(), tradeMemorySig(myWishIds, settings), now(), recheckMs);
   const all = found.filter((c) => !inProgress.partners.has(c.who.toLowerCase()));
@@ -484,7 +443,7 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
   const oneWay = { theyWant: 0, theyHave: 0 };
   let notFound = 0;
   for (const [i, p] of partners.entries()) {
-    progress(`Profils : ${p.who} (${i + 1}/${partners.length})…`);
+    progress(`Profils : ${p.who} (${i + 1}/${partners.length})...`);
     let player;
     try {
       player = await api.get(`/api/players/${encodeURIComponent(p.who)}`, { ttlMs: 60_000 });
@@ -510,11 +469,10 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     else if (m.want.length) oneWay.theyHave += 1;
   }
 
-  // Cote des cartes que je veux (1 requête par carte, gardée en cache).
   const wantIds = [...new Set(matches.flatMap((m) => m.want.map((w) => String(w.track.id))))];
   const quotes = new Map();
   for (const [i, id] of wantIds.entries()) {
-    progress(`Cote des cartes que tu cherches (${i + 1}/${wantIds.length})…`);
+    progress(`Cote des cartes que tu cherches (${i + 1}/${wantIds.length})...`);
     try {
       quotes.set(id, (await api.get(`/api/market/${id}`, { ttlMs: DETAIL_TTL }))?.quote ?? null);
     } catch (e) {
@@ -523,7 +481,7 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
   }
 
   const trades = [];
-  let unbalanced = 0; // échanges possibles, mais tous trop déséquilibrés pour le site
+  let unbalanced = 0;
   for (const m of matches) {
     for (const w of m.want) w.value = quotes.get(String(w.track.id)) ?? RARITY[w.track.rarity]?.base ?? 0;
     const deal = bestDeal(m.give, m.want);

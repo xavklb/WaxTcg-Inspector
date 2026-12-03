@@ -1,17 +1,3 @@
-// Face to Face : estimation des notes de chaque carte et recherche du meilleur deck.
-//
-// Le serveur ne donne les vraies notes que pendant une partie. On les estime ici à partir
-// des données des cartes, en percentile (0–100) dans ta collection, d'après les 9 questions
-// du jeu (constants.js) :
-//   « Le son le plus / le moins écouté »  → popularité Deezer du son (rank)
-//   « L'artiste le plus suivi »           → fans de l'artiste (/api/artists) ; à défaut,
-//                                           titre le plus populaire de l'artiste (approximation)
-//   « La carte qui vaut le plus au Marché » → valeur de la carte (/api/stats, = cote du Marché)
-//   « Le son le plus ancien / récent »    → année
-//   « Le son le plus long / court »       → durée
-//   « La carte la plus rare »             → rareté, puis valeur
-// Chaque partie tire un thème parmi 11 : une carte du thème prend +15. On ajoute donc
-// à toutes ses notes le bonus moyen attendu : 15 × (nombre de thèmes de la carte) / 11.
 import { FACEOFF, RARITIES } from './constants.js';
 
 const CRITERIA = FACEOFF.criteria.map((c) => c.key);
@@ -29,11 +15,9 @@ function permutations(items) {
   return items.flatMap((x, i) => permutations([...items.slice(0, i), ...items.slice(i + 1)]).map((p) => [x, ...p]));
 }
 
-// Les 126 tirages possibles de 5 critères parmi 9, et les 120 façons d'y affecter 5 cartes.
 const SUBSETS = combinations([...CRITERIA.keys()], FACEOFF.rounds);
 const PERMS = permutations([...Array(FACEOFF.rounds).keys()]);
 
-/** Thèmes de partie auxquels une carte appartient. */
 export function themesOf(track) {
   const out = [];
   const year = Number(track?.year);
@@ -49,7 +33,6 @@ export function themesOf(track) {
   return out;
 }
 
-/** Percentile (0–100) de chaque valeur ; les ex æquo partagent le même rang, une valeur absente vaut 50. */
 export function percentiles(values) {
   const out = new Array(values.length).fill(50);
   const known = values.map((v, i) => [v, i]).filter(([v]) => Number.isFinite(v)).sort((a, b) => a[0] - b[0]);
@@ -65,11 +48,6 @@ export function percentiles(values) {
   return out;
 }
 
-/**
- * Cartes jouables avec leurs notes estimées.
- * `values` : valeur de chaque carte (stats.values de /api/stats).
- * `fans`   : fans de chaque artiste {artistId: nombre} (/api/artists) ; vide → approximation.
- */
 export function buildCards(tracks, { values = {}, fans = {} } = {}) {
   const list = (tracks ?? []).filter((t) => t?.id && FACEOFF.points[t.rarity] != null);
   const num = (x) => (x == null || x === '' ? NaN : Number(x));
@@ -94,7 +72,6 @@ export function buildCards(tracks, { values = {}, fans = {} } = {}) {
     const themes = themesOf(track);
     const bonus = (FACEOFF.themeBonus * themes.length) / N_THEMES;
     const notes = Object.fromEntries(CRITERIA.map((c) => [c, Math.round(pct[c][i])]));
-    // Donnée qui décide de chaque question (pour l'affichage).
     const facts = {
       fans: realFans ? num(fans[track.artistId]) : null,
       quote: value(track),
@@ -114,7 +91,6 @@ export function buildCards(tracks, { values = {}, fans = {} } = {}) {
   });
 }
 
-/** Donnée brute qui décide d'une question, pour une carte ({kind, value}) ou null. */
 export function factFor(card, criterion) {
   const f = card.facts ?? {};
   switch (criterion) {
@@ -154,10 +130,6 @@ function bestMatchPartial(rows, crit) {
   return best;
 }
 
-/**
- * Force d'un deck : note moyenne par manche, en moyenne sur tous les tirages de 5 critères,
- * chaque carte n'étant jouée qu'une fois (meilleure affectation des cartes aux critères).
- */
 export function deckStrength(cards) {
   if (!cards?.length) return 0;
   const rows = cards.map((c) => c.adj);
@@ -180,7 +152,6 @@ export function deckStrength(cards) {
 
 export const deckPoints = (cards) => cards.reduce((sum, c) => sum + c.points, 0);
 
-/** Respecte les règles : 5 cartes différentes, 20 points au plus, 2 cartes par artiste au plus. */
 export function isValidDeck(cards) {
   if (cards.length !== FACEOFF.deckSize) return false;
   if (new Set(cards.map((c) => c.id)).size !== cards.length) return false;
@@ -209,11 +180,9 @@ function rng(seed) {
   };
 }
 
-/** Cartes à considérer : les meilleures sur chaque critère, en tenant compte du coût en points. */
 function candidatePool(cards, current, perCriterion) {
   const pool = new Map(current.map((c) => [c.id, c]));
   CRITERIA.forEach((_, j) => {
-    // Deux classements par critère : la note brute, et la note par point de deck.
     const byNote = [...cards].sort((a, b) => b.adj[j] - a.adj[j]);
     const byValue = [...cards].sort((a, b) => b.adj[j] / b.points - a.adj[j] / a.points);
     for (const c of [...byNote.slice(0, perCriterion), ...byValue.slice(0, perCriterion)]) pool.set(c.id, c);
@@ -221,10 +190,6 @@ function candidatePool(cards, current, perCriterion) {
   return [...pool.values()];
 }
 
-/**
- * Cherche le deck le plus fort : départ glouton, deck actuel et départs aléatoires,
- * puis échanges carte par carte tant que la force augmente.
- */
 export function findBestDeck(cards, { current = [], restarts = 4, perCriterion = 4, seed = 7 } = {}) {
   if (cards.length < FACEOFF.deckSize) return null;
   const pool = candidatePool(cards, current, perCriterion);
@@ -299,10 +264,6 @@ export function findBestDeck(cards, { current = [], restarts = 4, perCriterion =
   return { cards: best, strength: bestScore, points: deckPoints(best) };
 }
 
-/**
- * Antisèche : pour chaque critère, les cartes du deck de la meilleure à la moins bonne,
- * sur la note brute (en partie, le thème est connu : la carte concernée prend +15).
- */
 export function cheatSheet(deck) {
   return FACEOFF.criteria.map((crit) => ({
     criterion: crit.key,
@@ -320,7 +281,6 @@ export function cheatSheet(deck) {
   }));
 }
 
-/** Les critères où une carte est la plus forte. */
 export function strengths(card, n = 3) {
   return FACEOFF.criteria
     .map((crit) => ({ key: crit.key, label: crit.label, note: card.notes[crit.key] }))

@@ -1,7 +1,3 @@
-// Solde affiché par la page WAX (Mélodies et gemmes), lu à l'écran par content.js :
-// aucune requête vers le site, le panneau suit simplement ce que la page affiche.
-
-/** « 1 234 », « 12,5 k », « 1,2 M » → nombre ; texte illisible → null. */
 export function parseAmount(text) {
   const s = String(text ?? '')
     .replace(/[\s  ]/g, '')
@@ -16,7 +12,6 @@ export function parseAmount(text) {
   return digits ? Number(digits) : null;
 }
 
-/** {notes, gems} en texte (tel qu'à l'écran) → {notes, gems, at} en nombres, ou null. */
 export function parseWallet(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const notes = parseAmount(raw.notes);

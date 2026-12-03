@@ -5,7 +5,6 @@ import { DEFAULT_SETTINGS } from '../extension/lib/constants.js';
 import { prefillPlan } from '../extension/lib/prefill.js';
 import { respond, NOW } from '../dev/fixtures.js';
 
-// Fausse API : sert les données de démonstration et note chaque requête.
 function fakeApi() {
   const calls = [];
   return {
@@ -31,7 +30,7 @@ test('runBuy : lit seulement les raretés abordables puis vérifie les meilleure
   assert.ok(res.checked <= 5);
   assert.ok(res.results.length > 0);
   const firstBad = res.results.findIndex((r) => !r.ok);
-  assert.ok(firstBad === -1 || res.results.slice(firstBad).every((r) => !r.ok), 'les bonnes affaires d’abord');
+  assert.ok(firstBad === -1 || res.results.slice(firstBad).every((r) => !r.ok), "les bonnes affaires d'abord");
 });
 
 test('runBuy : le budget des réglages remplace le solde', async () => {
@@ -62,7 +61,7 @@ test('runSell : contrôle mes annonces et propose doublons, cartes hype et carte
   assert.ok(res.checked <= DEFAULT_SETTINGS.maxDetails);
 });
 
-test('runSell : les ventes les plus intéressantes d’abord', async () => {
+test("runSell : les ventes les plus intéressantes d'abord", async () => {
   const res = await runSell(fakeApi(), DEFAULT_SETTINGS, opts);
   const scores = res.toSell.filter((s) => s.verdict !== 'recycle').map((s) => s.score);
   assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
@@ -90,7 +89,7 @@ test('runSell : cartes demandées que je possède', async () => {
   assert.equal(res.wantPosts, 4);
 });
 
-test('runSell : un numéro déjà en vente n’est pas proposé une seconde fois', async () => {
+test("runSell : un numéro déjà en vente n'est pas proposé une seconde fois", async () => {
   const res = await runSell(fakeApi(), DEFAULT_SETTINGS, opts);
   const gravite = res.toSell.find((s) => s.track.id === '7000');
   assert.equal(gravite.duplicates, 1); // 3 exemplaires, dont le n°1530 déjà en vente
@@ -122,18 +121,17 @@ test('runSell : coups de cœur et artistes protégés écartés si je le choisis
   assert.deepEqual(res.options, { sellFavorites: false, sellProtectedArtists: false });
 });
 
-test('runSell : lit d’autres fiches pour remplir les places d’annonce libres', async () => {
+test("runSell : lit d'autres fiches pour remplir les places d'annonce libres", async () => {
   const full = await runSell(fakeApi(), DEFAULT_SETTINGS, opts);
   const api = fakeApi();
   const res = await runSell(api, { ...DEFAULT_SETTINGS, maxDetails: 2 }, opts);
   const free = res.maxOpen - res.openCount;
   const plan = (r) => prefillPlan(r.toSell, free).map((p) => p.id).sort();
   assert.ok(res.checked > 2, 'plus de fiches que maxDetails');
-  assert.deepEqual(plan(res), plan(full), 'autant de ventes à préremplir qu’avec toutes les fiches');
+  assert.deepEqual(plan(res), plan(full), "autant de ventes à préremplir qu'avec toutes les fiches");
 });
 
-test('runSell : s’arrête de lire des fiches quand les places libres sont remplies', async () => {
-  // 18 annonces ouvertes sur 20 : il ne reste que 2 places.
+test("runSell : s'arrête de lire des fiches quand les places libres sont remplies", async () => {
   const base = fakeApi();
   const api = {
     calls: base.calls,

@@ -32,14 +32,13 @@ test('taxe de 5 % arrondie au-dessus', () => {
   assert.equal(netAfterTax(-5), 0);
 });
 
-test('fourchette autorisée : 75–200 % de la cote, bornée par la rareté', () => {
-  // Relevé sur le site : PADAWAN (Populaire), cote 441 → 330 à 800.
+test('fourchette autorisée : 75-200 % de la cote, bornée par la rareté', () => {
   assert.deepEqual(allowedRange(441, 'single'), { min: 330, max: 800 });
   assert.deepEqual(allowedRange(2000, 'or'), { min: 1500, max: 4000 });
   assert.deepEqual(allowedRange(100, 'or'), { min: 200, max: 200 });
 });
 
-test('prix d’achat max selon gain et rendement minimum', () => {
+test("prix d'achat max selon gain et rendement minimum", () => {
   assert.equal(maxBuyPrice(1100, { minProfit: 20, minRoi: 0.1 }), 1000);
   assert.equal(maxBuyPrice(100, { minProfit: 20, minRoi: 0 }), 80);
   assert.equal(maxBuyPrice(10, { minProfit: 20 }), 0);
@@ -80,7 +79,7 @@ test('prix de revente : sous le concurrent, dans la fourchette', () => {
   assert.equal(resalePrice({ quote: 1000, rarity: 'or', stats, competitor: 600 }), 750); // plancher 75 %
 });
 
-test('premier tri des pistes d’achat', () => {
+test("premier tri des pistes d'achat", () => {
   const items = [
     { track: track(1), best: 800, quote: 1000 }, // 950 - 800 = 150
     { track: track(2), best: 950, quote: 1000 }, // trop proche de la cote
@@ -123,7 +122,7 @@ test('achat-revente écarté si le titre ne se vend pas', () => {
   assert.match(r.reasons.join(), /Peu de ventes/);
 });
 
-test('aucune annonce d’un autre joueur : rien à acheter', () => {
+test("aucune annonce d'un autre joueur : rien à acheter", () => {
   assert.equal(evaluateFlip({ quote: 1000, listings: [{ id: 1, price: 800, mine: true }], history: [] }, track(1), NOW, settings), null);
 });
 
@@ -184,7 +183,7 @@ test('annonce trop basse par rapport aux ventes récentes', () => {
   assert.equal(r.suggested, 1000);
 });
 
-test('collection : doublons et cartes « hype »', () => {
+test('collection : doublons et cartes "hype"', () => {
   const tracks = [track(1, 'single'), track(2, 'hit'), track(3, 'single'), track(4, 'or')];
   const stats = {
     copies: {
@@ -220,13 +219,11 @@ test('collection : coups de cœur et artistes protégés proposés mais signalé
   const byId = Object.fromEntries(out.map((c) => [c.track.id, c]));
   assert.deepEqual(out.map((c) => c.track.id), ['6', '2', '5']);
 
-  // Doublon : on vend un numéro libre, le coup de cœur reste signalé.
   assert.equal(byId[2].sellSerial, 800);
   assert.equal(byId[2].sellIsFavorite, false);
   assert.equal(byId[2].favorite, true);
   assert.deepEqual(byId[2].favoriteSerials, [1200]);
 
-  // Tous les numéros en coup de cœur : il faudra retirer le cœur.
   assert.equal(byId[6].sellSerial, 41);
   assert.equal(byId[6].sellIsFavorite, true);
 
@@ -235,7 +232,7 @@ test('collection : coups de cœur et artistes protégés proposés mais signalé
   assert.equal(byId[2].protectedArtist, false);
 });
 
-test('vente d’un doublon : recycler si la vente rapporte moins', () => {
+test("vente d'un doublon : recycler si la vente rapporte moins", () => {
   const cand = { track: track(1, 'or'), value: 210, duplicates: 1, lastCopy: false };
   const detail = { quote: 210, range: { min: 200, max: 420 }, listings: [{ id: 1, price: 200, mine: false }], history: sales([2, 205], [5, 200], [9, 210]) };
   const r = evaluateSale(cand, detail, NOW);
@@ -244,7 +241,6 @@ test('vente d’un doublon : recycler si la vente rapporte moins', () => {
   assert.equal(r.gain, 90); // 190 − recyclage Or (100)
   assert.equal(r.verdict, 'sell');
 
-  // Cas limite (fourchette artificiellement basse) : 5 ♫ de vente → 4 net, sous le recyclage Découverte (5).
   const cheap = evaluateSale(
     { ...cand, track: track(1, 'demo') },
     { quote: 6, range: { min: 5, max: 12 }, listings: [{ id: 1, price: 5, mine: false }], history: sales([1, 6]) },
@@ -291,7 +287,6 @@ test('annonce trop chère : la moins chère, mais bien au-dessus des ventes réc
   assert.equal(r.suggested, 1000);
   const fine = reviewListing({ ...listing, price: 1100 }, { ...detail, listings: [{ id: 6, price: 1900, mine: false }] }, track(1), NOW);
   assert.equal(fine.status, 'ok', '+10 % : encore raisonnable');
-  // Dépassée par un vendeur lui-même trop cher : on conseille le prix des ventes, pas « moins cher − 1 ».
   const under = reviewListing({ ...listing, price: 1950 }, detail, track(1), NOW);
   assert.equal(under.status, 'undercut');
   assert.equal(under.suggested, 1000);
