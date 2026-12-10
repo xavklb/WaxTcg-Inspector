@@ -44,7 +44,14 @@
     if (location.hash !== '#marche') location.hash = '#marche';
     const btn = await waitFor(() => document.querySelector('button.mk-sell'), 8000);
     if (!btn) throw new Error('Bouton "Vendre / Enchères" introuvable sur la page du Marché.');
-    btn.click();
+    // depuis l'onglet Enchères, ce bouton ouvre "Mettre aux enchères" : on repasse sur Acheter
+    const tabs = [...document.querySelectorAll('nav.hp-tabs button')];
+    const active = tabs.find((t) => t.classList.contains('on'));
+    if (active && /Enchères/.test(active.textContent)) {
+      tabs.find((t) => /Acheter/.test(t.textContent))?.click();
+      await sleep(300);
+    }
+    (document.querySelector('button.mk-sell') ?? btn).click();
     if (!(await waitFor(pickModal, 5000))) throw new Error('La fenêtre "Vendre une carte" ne s\'est pas ouverte.');
   }
 

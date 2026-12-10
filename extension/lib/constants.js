@@ -13,8 +13,9 @@ export const RARITY = {
 export const MARKET = {
   taxRate: 0.05, // taxe prélevée sur le prix de vente
   below: 0.75, // prix minimum = 75 % de la cote
-  above: 2, // prix maximum = 200 % de la cote
+  above: 1.5, // prix max = 150 % de la cote (200 % avant décembre 2026)
   maxOpenListings: 20,
+  wishlistMax: 200,
 };
 
 export const MIN_DELAY_MS = 400;

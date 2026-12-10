@@ -98,13 +98,16 @@ Mécanismes anti-bot observés dans le code :
 
 | Règle | Valeur |
 |---|---|
-| Prix de vente autorisé | **75 % à 200 % de la cote**, borné par le min/max de la rareté |
+| Prix de vente autorisé | **75 % à 150 % de la cote** (200 % avant décembre 2026), borné par le min/max de la rareté. Worldwide et n° 1 à 10 : jusqu'au max de la rareté |
 | Taxe sur une vente | **5 %** (3 % entre membres d'un même label pour les échanges) : tu touches `prix − ceil(prix × 0,05)` |
 | Durée d'une annonce | 6, 24, 48 ou 72 h |
 | Annonces ouvertes simultanées | 20 au plus |
 | Condition pour vendre ou échanger | avoir ouvert 10 boosters |
 | Dons vers un ami | 6 000 ♫ sur 48 h au plus |
 | Échanges | 10 par jour au plus avec le même joueur |
+| Équilibre d'un échange | un côté vaut au plus 1,5 fois l'autre |
+| Cartes Or et plus en échange | 2 jours après la création du compte |
+| Liste de souhaits | 200 cartes au plus |
 
 ### La cote
 
@@ -221,3 +224,16 @@ Ne pas les appeler depuis un script : c'est exactement ce que la règle "ZÉRO S
   - Lecture API à faible fréquence avec ta session : pratique, mais techniquement un script, donc risque de ban faible mais réel. À décider en connaissance de cause.
   - Données externes (certifications SNEP, classements Deezer) : aucun risque côté WAX, utiles pour la spéculation sur les montées.
 - **À exclure** : achat ou vente automatiques, contournement de la vérification humaine, multi-comptes.
+
+## Mise à jour du 10/12/2026
+
+Relu après la mise à jour du site :
+
+- prix max d'une annonce : 1,5 fois la cote au lieu de 2 ;
+- liste de souhaits limitée à 200 cartes ;
+- le bouton "Vendre / Enchères" ouvre "Mettre aux enchères" quand le Marché est sur l'onglet Enchères ;
+- le solde affiche deux nombres (`.anum-full` et `.anum-short`) ;
+- les profils joueurs (`/api/players/{pseudo}`) renvoient aussi `quotes` ;
+- dans la liste des exemplaires d'une carte, certains propriétaires sont "Invité" (pas de profil).
+
+Inchangé : routes de l'API et format des réponses, fenêtres de vente groupée, lien `#echange/...`, fiche carte et bouton "Me prévenir si en vente", vérification humaine, règles du Face to Face.

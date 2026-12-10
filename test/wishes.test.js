@@ -57,7 +57,7 @@ test('findLikedWishes : discographie gardée 3 jours, puis relue', async () => {
 
 test('findLikedWishes : sans artiste liké, rien à lire', async () => {
   const api = { calls: [], async get(p) { this.calls.push(p); return p === '/api/artists/likes' ? { ids: [] } : null; } };
-  assert.deepEqual(await findLikedWishes(api), { liked: 0, missing: [] });
+  assert.deepEqual(await findLikedWishes(api), { liked: 0, missing: [], wished: 0 });
   assert.deepEqual(api.calls, ['/api/artists/likes']);
 });
 
@@ -67,4 +67,9 @@ test('réglages : ajout automatique désactivé par défaut, 30 cartes par passa
   const s = normalizeSettings({ autoWishLiked: true, wishAddMax: 1000 });
   assert.equal(s.autoWishLiked, true);
   assert.equal(s.wishAddMax, 200);
+});
+
+test('findLikedWishes : compte ma liste de souhaits (200 cartes max sur le site)', async () => {
+  const res = await findLikedWishes(fakeApi(), { now: () => NOW });
+  assert.equal(res.wished, 4);
 });

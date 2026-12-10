@@ -21,10 +21,12 @@ export function maxBuyPrice(net, { minProfit = 0, minRoi = 0 } = {}) {
   return Math.max(0, Math.floor(Math.min(net - minProfit, net / (1 + minRoi)) + 1e-9));
 }
 
-export function allowedRange(quote, rarity) {
+// même calcul que le site ; une Worldwide ou un n° 1 à 10 peut monter jusqu'au max de la rareté
+export function allowedRange(quote, rarity, serial) {
   const lim = RARITY[rarity] ?? { min: 1, max: Number.MAX_SAFE_INTEGER };
-  const min = Math.max(lim.min, Math.floor(quote * MARKET.below));
-  const max = Math.min(lim.max, Math.floor(quote * MARKET.above));
+  const min = Math.min(lim.max, Math.max(lim.min, Math.floor(quote * MARKET.below)));
+  const topSerial = Number.isInteger(serial) && serial >= 1 && serial <= 10;
+  const max = rarity === 'worldwide' || topSerial ? lim.max : Math.min(lim.max, Math.ceil(quote * MARKET.above));
   return { min, max: Math.max(min, max) };
 }
 

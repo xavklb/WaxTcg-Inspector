@@ -53,7 +53,8 @@ export const TRADE_MAX_WISH_CARDS = 50;
 
 export function cardOwners(info) {
   const names = new Set();
-  for (const c of info?.all ?? []) if (c?.owner && !c.mine && c.price == null) names.add(c.owner);
+  // "Invité" = compte invité, sans profil
+  for (const c of info?.all ?? []) if (c?.owner && c.owner !== 'Invité' && !c.mine && c.price == null) names.add(c.owner);
   return [...names];
 }
 
