@@ -33,9 +33,12 @@ test('taxe de 5 % arrondie au-dessus', () => {
 });
 
 test('fourchette autorisée : 75-200 % de la cote, bornée par la rareté', () => {
-  assert.deepEqual(allowedRange(441, 'single'), { min: 330, max: 800 });
-  assert.deepEqual(allowedRange(2000, 'or'), { min: 1500, max: 4000 });
+  assert.deepEqual(allowedRange(441, 'single'), { min: 330, max: 662 });
+  assert.deepEqual(allowedRange(2000, 'or'), { min: 1500, max: 3000 });
   assert.deepEqual(allowedRange(100, 'or'), { min: 200, max: 200 });
+  assert.deepEqual(allowedRange(2000, 'or', 7), { min: 1500, max: 8000 }, 'n° 1 à 10 : jusqu\'au max de la rareté');
+  assert.deepEqual(allowedRange(150000, 'worldwide'), { min: 112500, max: 1000000 });
+  assert.deepEqual(allowedRange(20000, 'or'), { min: 8000, max: 8000 });
 });
 
 test("prix d'achat max selon gain et rendement minimum", () => {

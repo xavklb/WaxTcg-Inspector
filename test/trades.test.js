@@ -351,3 +351,27 @@ test('runTrades : aucun échange proposé au-delà de la limite du site', async 
   }
   assert.equal(res.unbalanced, 1, "Lina_92 : seulement Disque d'or (2 400 ♫) contre 1 160 ♫");
 });
+
+test('possesseurs : les comptes invités sont ignorés', () => {
+  const info = { all: [{ serial: 1, owner: 'Invité', price: null }, { serial: 2, owner: 'Zoe', price: null }] };
+  assert.deepEqual(cardOwners(info), ['Zoe']);
+});
+
+test('runTrades : cotes lues dans les profils, sans fiche du Marché', async () => {
+  const base = fakeApi();
+  const api = {
+    calls: base.calls,
+    async get(path) {
+      const data = await base.get(path);
+      if (path.startsWith('/api/players/') && data?.cards) {
+        data.quotes = Object.fromEntries(Object.keys(data.cards).map((id) => [id, respond(`/api/market/${id}`).quote]));
+      }
+      return data;
+    },
+  };
+  const res = await runTrades(api, DEFAULT_SETTINGS, opts);
+  assert.ok(res.trades.length > 0);
+  assert.ok(!api.calls.some((p) => /^\/api\/market\/73\d\d$/.test(p)), 'pas de fiche pour les cartes voulues');
+  const nadia = res.trades.find((t) => t.who === 'Nadia');
+  assert.equal(nadia.deal.wantValue, 3000);
+});

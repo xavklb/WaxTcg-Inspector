@@ -28,7 +28,7 @@ export function missingLikedTracks({ tracksByArtist = new Map(), collection = {}
 export async function findLikedWishes(api, { now = Date.now, progress = () => {}, sheetCache = null } = {}) {
   progress('Lecture de tes artistes likés...');
   const likedIds = ((await api.get('/api/artists/likes', { ttlMs: 0 }))?.ids ?? []).map(String);
-  if (!likedIds.length) return { liked: 0, missing: [] };
+  if (!likedIds.length) return { liked: 0, missing: [], wished: 0 };
   const game = await api.get('/api/game');
   const wishedIds = ((await api.get('/api/wishes', { ttlMs: 0 }))?.wishes ?? []).map((w) => String(w?.track?.id));
 
@@ -51,5 +51,9 @@ export async function findLikedWishes(api, { now = Date.now, progress = () => {}
   }
   await sheetCache?.set?.(fresh); // seulement les artistes encore likés
 
-  return { liked: likedIds.length, missing: missingLikedTracks({ tracksByArtist, collection: game?.state?.collection ?? {}, wishedIds }) };
+  return {
+    liked: likedIds.length,
+    wished: wishedIds.length,
+    missing: missingLikedTracks({ tracksByArtist, collection: game?.state?.collection ?? {}, wishedIds }),
+  };
 }

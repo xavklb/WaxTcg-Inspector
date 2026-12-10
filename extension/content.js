@@ -76,8 +76,12 @@
   });
 
   function readWallet() {
-    const text = (selector) => document.querySelector(selector)?.textContent?.trim() ?? null;
-    return { notes: text('button.chip-notes .anum'), gems: text('button.chip-gems .anum'), at: Date.now() };
+    // .anum contient la valeur complète et une version courte (11,2 k) : on prend la complète
+    const text = (chip) => {
+      const el = document.querySelector(`button.${chip} .anum-full`) ?? document.querySelector(`button.${chip} .anum`);
+      return el?.textContent?.trim() ?? null;
+    };
+    return { notes: text('chip-notes'), gems: text('chip-gems'), at: Date.now() };
   }
 
   let lastWallet = '';

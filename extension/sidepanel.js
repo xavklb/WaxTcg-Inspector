@@ -12,7 +12,7 @@ import {
   splitAnnouncements,
   normalizeAnnounce,
 } from './lib/announce.js';
-import { DEFAULT_SETTINGS, FACEOFF, MIN_DELAY_MS, RARITY, normalizeSettings } from './lib/constants.js';
+import { DEFAULT_SETTINGS, FACEOFF, MARKET, MIN_DELAY_MS, RARITY, normalizeSettings } from './lib/constants.js';
 import { ago, compact, duration, fmt, mmss, pct } from './lib/format.js';
 
 const DAY = 86_400_000;
@@ -846,8 +846,10 @@ async function syncLikedWishes(report) {
     progress: report,
     sheetCache: { get: () => store.get('artistSheets'), set: (v) => store.set('artistSheets', v) },
   });
-  const todo = found.missing.slice(0, state.settings.wishAddMax);
-  const out = { liked: found.liked, missing: found.missing.length, added: 0, done: 0, humanCheck: false, errors: [] };
+  // le site refuse au-delà de 200 souhaits
+  const room = Math.max(0, MARKET.wishlistMax - (found.wished ?? 0));
+  const todo = found.missing.slice(0, Math.min(state.settings.wishAddMax, room));
+  const out = { liked: found.liked, missing: found.missing.length, added: 0, done: 0, humanCheck: false, full: found.missing.length > room, errors: [] };
   if (!todo.length) return out;
   await api.showWaxTab();
   try {
@@ -861,6 +863,10 @@ async function syncLikedWishes(report) {
       }
       out.done += 1;
       if (r.added) out.added += 1;
+      if (!r.ok && /pleine/i.test(r.error ?? '')) {
+        out.full = true;
+        break;
+      }
       if (!r.ok) out.errors.push(`${t.title} : ${r.error}`);
       if (i < todo.length - 1) await sleep(2000 + Math.random() * 2000); // rythme d'un humain, pas d'un robot
     }
@@ -876,7 +882,7 @@ function wishSummary(r) {
   const left = r.missing - r.done;
   return [
     r.missing ? `${r.added} carte${plural(r.added, '', 's')} ajoutée${plural(r.added, '', 's')} à ta liste de souhaits.` : 'Rien à ajouter.',
-    left > 0 ? `Encore ${left} à ajouter : relance pour continuer.` : '',
+    r.full ? `Ta liste de souhaits est pleine (${MARKET.wishlistMax} cartes max).` : left > 0 ? `Encore ${left} à ajouter : relance pour continuer.` : '',
     r.humanCheck ? 'Vérification "Es-tu humain ?" sur WAX : réponds-y puis relance.' : '',
     r.errors.length ? `${r.errors.length} refusée${plural(r.errors.length, '', 's')} : ${r.errors.slice(0, 2).join(' · ')}` : '',
   ]

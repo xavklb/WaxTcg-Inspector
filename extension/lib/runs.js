@@ -469,8 +469,12 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     else if (m.want.length) oneWay.theyHave += 1;
   }
 
-  const wantIds = [...new Set(matches.flatMap((m) => m.want.map((w) => String(w.track.id))))];
+  // les profils donnent la cote de leurs cartes depuis décembre 2026 : une fiche seulement si elle manque
   const quotes = new Map();
+  for (const m of matches) {
+    for (const [id, q] of Object.entries(m.player.quotes ?? {})) if (Number.isFinite(q) && q > 0) quotes.set(String(id), q);
+  }
+  const wantIds = [...new Set(matches.flatMap((m) => m.want.map((w) => String(w.track.id))))].filter((id) => !quotes.has(id));
   for (const [i, id] of wantIds.entries()) {
     progress(`Cote des cartes que tu cherches (${i + 1}/${wantIds.length})...`);
     try {
