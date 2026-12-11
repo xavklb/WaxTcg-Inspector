@@ -2,6 +2,7 @@ import { RARITY } from './constants.js';
 
 export const TRADE_MAX_PER_SIDE = 5; // le site accepte 5 cartes au plus de chaque côté
 export const TRADE_FAIR_RATIO = 1.25;
+export const TRADE_ARTIST_PAGES = 5; // pages de 60 artistes commencés lues (les plus avancés d'abord)
 export const TRADE_SITE_MAX_RATIO = 1.5; // au-delà le site refuse (UNBALANCED)
 const MAX_GIVE_CHOICES = 12;
 const MAX_WANT_CHOICES = 8;
@@ -145,13 +146,35 @@ export function giveableCards({
   return out;
 }
 
-export function matchPlayer(player, giveable, myWishes, wishTracks = new Map()) {
+// started : Map artistId -> { name, owned, total } de mes artistes commencés ; owned : ids des cartes que j'ai
+export function matchPlayer(player, giveable, myWishes, wishTracks = new Map(), { started = null, owned = null } = {}) {
   const tracks = new Map([...wishTracks, ...(player?.tracks ?? []).map((t) => [String(t.id), t])]);
   const give = [...new Set((player?.wishes ?? []).map(String))].filter((id) => giveable.has(id)).map((id) => giveable.get(id));
-  const want = [...new Set((myWishes ?? []).map(String))]
+  const wishes = new Set((myWishes ?? []).map(String));
+  const want = [...wishes]
     .filter((id) => (player?.cards?.[id] ?? 0) > 0)
-    .map((id) => ({ track: tracks.get(id) ?? { id, title: `Titre ${id}`, artist: '', rarity: null }, value: null }));
+    .map((id) => ({ track: tracks.get(id) ?? { id, title: `Titre ${id}`, artist: '', rarity: null }, value: null, reason: 'wish', priority: 2 }));
+  if (started?.size) {
+    for (const [id, n] of Object.entries(player?.cards ?? {})) {
+      const track = tracks.get(String(id));
+      const artist = track && started.get(String(track.artistId));
+      if (!(n > 0) || !artist || wishes.has(String(id)) || owned?.has(String(id))) continue;
+      // plus l'artiste est près d'être débloqué, plus la carte compte
+      want.push({ track, value: null, reason: 'artist', artist, priority: 1 + (artist.total ? artist.owned / artist.total : 0) });
+    }
+  }
   return { give, want };
+}
+
+/** Mes artistes commencés d'après /api/artists?sort=progress&started=1 (items : { artist, owned, total }). */
+export function startedArtists(items) {
+  const out = new Map();
+  for (const it of items ?? []) {
+    if (!it?.artist?.id || !(it.owned > 0)) continue;
+    if (it.total && it.owned >= it.total) continue; // déjà débloqué : rien ne manque
+    out.set(String(it.artist.id), { name: it.artist.name, owned: it.owned, total: it.total ?? 0 });
+  }
+  return out;
 }
 
 function subsets(items, max) {
@@ -171,7 +194,7 @@ const lastOf = (g) => g.cards.filter((c) => c.last).length;
 export function bestDeal(give, want, { maxPerSide = TRADE_MAX_PER_SIDE, fairRatio = TRADE_FAIR_RATIO, maxRatio = TRADE_SITE_MAX_RATIO } = {}) {
   if (!give?.length || !want?.length) return null;
   const g = [...give].sort((a, b) => b.value - a.value).slice(0, MAX_GIVE_CHOICES);
-  const w = [...want].sort((a, b) => b.value - a.value).slice(0, MAX_WANT_CHOICES);
+  const w = [...want].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || b.value - a.value).slice(0, MAX_WANT_CHOICES);
   const gives = subsets(g, maxPerSide)
     .map((cards) => ({ cards, total: sum(cards) }))
     .sort((a, b) => a.total - b.total || lastOf(a) - lastOf(b) || a.cards.length - b.cards.length);
@@ -258,7 +281,7 @@ export function enoughWishes(candidate, minWishes) {
 }
 
 export function tradeMemorySig(wishIds, settings) {
-  const flags = ['tradeLikedArtists', 'tradeLikedSongs', 'tradeLastCopies'].map((k) => (settings?.[k] ? 1 : 0)).join('');
+  const flags = ['tradeLikedArtists', 'tradeLikedSongs', 'tradeLastCopies', 'tradeStartedArtists'].map((k) => (settings?.[k] ? 1 : 0)).join('');
   return `${flags}:${[...(wishIds ?? [])].map(String).sort().join(',')}`;
 }
 

@@ -17,6 +17,7 @@ import {
   loadTradeMemory,
   readRecently,
   tradeMemorySig,
+  startedArtists,
   tradesInProgress,
   withoutReserved,
 } from '../extension/lib/trades.js';
@@ -374,4 +375,75 @@ test('runTrades : cotes lues dans les profils, sans fiche du Marché', async () 
   assert.ok(!api.calls.some((p) => /^\/api\/market\/73\d\d$/.test(p)), 'pas de fiche pour les cartes voulues');
   const nadia = res.trades.find((t) => t.who === 'Nadia');
   assert.equal(nadia.deal.wantValue, 3000);
+});
+
+test('artistes commencés : progression, sans les artistes déjà débloqués', () => {
+  const out = startedArtists([
+    { artist: { id: 'a1', name: 'Freeze Corleone' }, owned: 74, total: 76 },
+    { artist: { id: 'a2', name: 'Menace Santana' }, owned: 12, total: 12 },
+    { artist: { id: 'a3', name: 'Personne' }, owned: 0, total: 9 },
+  ]);
+  assert.deepEqual([...out.keys()], ['a1']);
+  assert.deepEqual(out.get('a1'), { name: 'Freeze Corleone', owned: 74, total: 76 });
+});
+
+test('correspondance : aussi les cartes qui me manquent chez mes artistes commencés', () => {
+  const giveable = new Map([['1', card(1, 100)]]);
+  const player = {
+    username: 'Lou',
+    wishes: ['1'],
+    cards: { 7: 1, 8: 1, 9: 1, 10: 1 },
+    tracks: [track(7, { artistId: 'fc' }), track(8, { artistId: 'fc' }), track(9, { artistId: 'autre' }), track(10, { artistId: 'jos' })],
+  };
+  const started = new Map([['fc', { name: 'Freeze Corleone', owned: 74, total: 76 }], ['jos', { name: 'Josman', owned: 99, total: 118 }]]);
+  const m = matchPlayer(player, giveable, ['10'], new Map(), { started, owned: new Set(['8']) });
+  assert.deepEqual(m.want.map((w) => [w.track.id, w.reason]), [['10', 'wish'], ['7', 'artist']], '8 déjà à moi, 9 artiste pas commencé');
+  assert.equal(m.want[1].artist.name, 'Freeze Corleone');
+  assert.ok(m.want[0].priority > m.want[1].priority, 'mes souhaits passent avant');
+  assert.equal(matchPlayer(player, giveable, ['10'], new Map()).want.length, 1, 'option désactivée : seulement les souhaits');
+});
+
+test('meilleur échange : souhaits et artistes presque débloqués avant les cartes chères', () => {
+  const want = [
+    ...Array.from({ length: 8 }, (_, i) => ({ ...card(100 + i, 900), priority: 1.1 })), // artistes peu avancés, cartes chères
+    { ...card(7, 100), priority: 1.97 }, // Freeze Corleone 74/76
+  ];
+  const d = bestDeal([card(1, 100)], want);
+  assert.deepEqual(d.want.map((c) => c.track.id), ['7']);
+});
+
+test('runTrades : propose les cartes qui me manquent chez mes artistes commencés', async () => {
+  // Lou écrit dans le chat, cherche deux de mes cartes et a "Rue sombre" de Nova, un artiste que j'ai commencé
+  const lou = {
+    username: 'Lou',
+    wishes: ['7004', '7017'],
+    cards: { 7500: 1 },
+    copies: { 7500: [[12, null]] },
+    tracks: [{ id: '7500', title: 'Rue sombre', artist: 'Nova', artistId: '100', rarity: 'single' }],
+    quotes: { 7500: 90 },
+  };
+  const make = () => {
+    const base = fakeApi();
+    return {
+      calls: base.calls,
+      async get(path) {
+        if (path === '/api/players/Lou') {
+          base.calls.push(path);
+          return structuredClone(lou);
+        }
+        const data = await base.get(path);
+        if (path.startsWith('/api/labels/chat')) data.messages.push({ id: 999, who: 'Lou', text: 'yo', at: NOW, mine: false });
+        return data;
+      },
+    };
+  };
+  const api = make();
+  const res = await runTrades(api, DEFAULT_SETTINGS, opts);
+  assert.ok(api.calls.some((p) => p.startsWith('/api/artists?sort=progress&started=1')));
+  const t = res.trades.find((x) => x.who === 'Lou');
+  assert.ok(t, 'échange proposé avec Lou');
+  assert.deepEqual(t.deal.want.map((c) => [c.track.id, c.reason, c.artist?.name]), [['7500', 'artist', 'Nova']]);
+  assert.equal(t.deal.fair, true);
+  const off = await runTrades(make(), { ...DEFAULT_SETTINGS, tradeStartedArtists: false }, opts);
+  assert.ok(!off.trades.some((x) => x.who === 'Lou'));
 });

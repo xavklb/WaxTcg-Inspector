@@ -831,8 +831,17 @@ function tradeGroups(trades) {
   return out;
 }
 
+const TRADE_RECEIVE = [
+  {
+    key: 'tradeStartedArtists',
+    short: 'les cartes qui me manquent chez mes artistes commencés',
+    hint: "En plus de ta liste de souhaits. Les artistes les plus proches d'être débloqués passent en premier.",
+  },
+];
+
 const tradeOptions = () => [
   likedOptions(TRADE_SOURCES, 'Où chercher des joueurs', 'Chercher dans :'),
+  likedOptions(TRADE_RECEIVE, 'Cartes à recevoir', 'Recevoir aussi :'),
   likedOptions(TRADE_OPTIONS, 'Cartes à me proposer dans les échanges'),
   wishPanel(),
 ];
@@ -949,9 +958,13 @@ function tradeLine(c, liked = false) {
     null,
     h('span', { class: 'chip', style: { '--rc': RARITY[c.track.rarity]?.color ?? '#888' } }, RARITY[c.track.rarity]?.label ?? '?'),
     h('span', { class: 'trade-title' }, c.track.title, h('span', { class: 'artist' }, ` · ${c.track.artist ?? ''}`)),
-    liked && c.likedArtist ? h('span', { title: 'Artiste liké ou protégé' }, '') : null,
+    liked && c.likedArtist ? h('span', { class: 'badge', title: 'Artiste liké ou protégé' }, 'liké') : null,
     liked && c.likedSong ? h('span', { title: 'Titre avec un coup de cœur (le numéro en cœur reste chez toi)' }, ' ❤') : null,
     liked && c.last ? h('span', { class: 'badge warn', title: "Ton seul exemplaire : tu ne l'auras plus" }, 'dernier') : null,
+    c.reason === 'wish' ? h('span', { class: 'badge' }, 'souhait') : null,
+    c.reason === 'artist'
+      ? h('span', { class: 'badge good', title: 'Artiste commencé : cette carte te manque' }, `${c.artist.name} ${c.artist.owned}/${c.artist.total}`)
+      : null,
     h('span', { class: 'num muted' }, notes(c.value)),
   );
 }
@@ -991,7 +1004,7 @@ function tradeCard(t, rank) {
       balance,
       ...(t.sources ?? []).map((src) => badge(SOURCE_LABELS[src] ?? src)),
       badge(`il cherche ${t.theyWant} de tes cartes`),
-      badge(`il a ${t.theyHave} de tes souhaits`),
+      badge(`il a ${t.theyHave} carte${plural(t.theyHave, '', 's')} pour toi`),
     ]),
     h('div', { class: 'trade-side' }, h('span', { class: 'k' }, `Tu donnes · ${notes(d.giveValue)}`), h('ul', null, d.give.map((c) => tradeLine(c, true)))),
     h('div', { class: 'trade-side' }, h('span', { class: 'k' }, `Tu reçois · ${notes(d.wantValue)}`), h('ul', null, d.want.map((c) => tradeLine(c)))),
@@ -1049,7 +1062,7 @@ function tradeReadNotes(res) {
 function renderTrades(res) {
   const s = state.settings;
   const rerun =
-    res.options && [...TRADE_SOURCES, ...TRADE_OPTIONS].some((o) => res.options[o.key] !== undefined && res.options[o.key] !== s[o.key]);
+    res.options && [...TRADE_SOURCES, ...TRADE_RECEIVE, ...TRADE_OPTIONS].some((o) => res.options[o.key] !== undefined && res.options[o.key] !== s[o.key]);
   const by = res.bySource ?? {};
   const found = [
     by.chat ? `${by.chat} du chat` : null,
@@ -1135,7 +1148,7 @@ const VIEWS = {
   trades: {
     label: 'Échanges',
     intro:
-      'Joueurs qui ont des cartes de ta liste et qui cherchent les tiennes.',
+      'Joueurs qui ont des cartes de ta liste ou de tes artistes commencés, et qui cherchent les tiennes.',
     controls: tradeOptions,
     run: runTrades,
     render: renderTrades,
