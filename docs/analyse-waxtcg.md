@@ -237,3 +237,7 @@ Relu après la mise à jour du site :
 - dans la liste des exemplaires d'une carte, certains propriétaires sont "Invité" (pas de profil).
 
 Inchangé : routes de l'API et format des réponses, fenêtres de vente groupée, lien `#echange/...`, fiche carte et bouton "Me prévenir si en vente", vérification humaine, règles du Face to Face.
+
+## Mise à jour du 11/12/2026
+
+Nouvelle présentation des cartes (`card-face--v2`, sauf Worldwide) : plus de `.card-title`, `.card-artist` ni `.card-rarity`. Le titre est dans `.mo-plate2 b` (ou `.ts-title` pour un Top Single). Pour la vente groupée, l'extension lit le titre dans l'étiquette `aria-label="Vendre <titre>"` de chaque case, qui ne dépend pas du design.
