@@ -72,6 +72,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   tradeLikedArtists: false,
   tradeLikedSongs: false,
   tradeLastCopies: true, // échanges : proposer aussi mes cartes en un seul exemplaire
+  tradeStartedArtists: true, // échanges : demander aussi les cartes qui me manquent chez mes artistes commencés
   tradeFromChat: true, // échanges : joueurs du chat du label
   tradeFromWall: true, // échanges : auteurs d'annonces du mur WAX FM
   tradeFromOwners: true, // échanges : possesseurs des cartes de ma liste de souhaits
@@ -108,6 +109,7 @@ const FLAGS = [
   'tradeLikedArtists',
   'tradeLikedSongs',
   'tradeLastCopies',
+  'tradeStartedArtists',
   'tradeFromChat',
   'tradeFromWall',
   'tradeFromOwners',

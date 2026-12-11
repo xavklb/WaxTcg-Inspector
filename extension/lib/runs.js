@@ -45,6 +45,8 @@ import {
   loadTradeMemory,
   readRecently,
   tradeMemorySig,
+  TRADE_ARTIST_PAGES,
+  startedArtists,
   tradesInProgress,
   withoutReserved,
 } from './trades.js';
@@ -394,6 +396,28 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
   const wishTracks = new Map(wishes.filter((w) => w?.track?.id).map((w) => [String(w.track.id), w.track]));
   const myWishIds = [...wishTracks.keys()];
 
+  // artistes commencés (les plus avancés d'abord) : on demande aussi les cartes qui me manquent chez eux
+  let started = null;
+  const owned = new Set();
+  if (settings.tradeStartedArtists) {
+    for (const [id, n] of Object.entries(game?.state?.collection ?? {})) if (n > 0) owned.add(String(id));
+    for (const [id, copies] of Object.entries(stats?.copies ?? {})) if (copies?.length) owned.add(String(id));
+    const items = [];
+    for (let page = 0; page < TRADE_ARTIST_PAGES; page += 1) {
+      progress(`Lecture de tes artistes commencés (${page + 1})...`);
+      let data;
+      try {
+        data = await api.get(`/api/artists?sort=progress&started=1&offset=${page * 60}&limit=60`, { ttlMs: 3_600_000 });
+      } catch (e) {
+        if (e?.code === 'ABORTED') throw e;
+        break;
+      }
+      items.push(...(data?.items ?? []));
+      if ((data?.items?.length ?? 0) < 60) break;
+    }
+    started = startedArtists(items);
+  }
+
   let chat = [];
   let label = null;
   if (use.chat) {
@@ -458,7 +482,7 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
       memory.players[p.who.toLowerCase()] = now();
       continue;
     }
-    const m = matchPlayer(player, giveable, myWishIds, wishTracks);
+    const m = matchPlayer(player, giveable, myWishIds, wishTracks, { started, owned });
     if (m.give.length && m.want.length) {
       matches.push({ partner: p, player, ...m });
       delete memory.players[p.who.toLowerCase()]; // un échange possible reste proposé à chaque analyse
@@ -523,6 +547,7 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
     bySource: { chat: count('chat'), wall: count('wall'), owners: count('owners') },
     noLabel: use.chat && !label,
     inProgress: found.length - all.length,
+    startedArtists: started?.size ?? 0,
     unbalanced,
     fewWishes: all.length - targeted.length,
     recentlyRead: targeted.length - fresh.length,
@@ -540,6 +565,7 @@ export async function runTrades(api, settings, { now = Date.now, progress = () =
       tradeLikedArtists: Boolean(settings.tradeLikedArtists),
       tradeLikedSongs: Boolean(settings.tradeLikedSongs),
       tradeLastCopies: Boolean(settings.tradeLastCopies),
+      tradeStartedArtists: Boolean(settings.tradeStartedArtists),
       tradeFromChat: use.chat,
       tradeFromWall: use.wall,
       tradeFromOwners: use.owners,
