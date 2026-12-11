@@ -64,17 +64,28 @@
     if (!ok) throw new Error('Impossible de passer en "Vendre plusieurs à la fois".');
   }
 
+  // titre d'une case : l'étiquette "Vendre <titre>" posée par le site, qui ne dépend pas du design de la carte
+  // (les cartes v2 n'ont plus de .card-title)
+  function cellTitle(cell) {
+    const label = cell.getAttribute('aria-label') ?? '';
+    if (label.startsWith('Vendre ')) return label.slice('Vendre '.length);
+    return cell.querySelector('.card-title, .ts-title, .mo-plate2 b')?.textContent ?? '';
+  }
+
+  const hasWord = (text, word) => new RegExp(`(^|[^a-z0-9])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(text);
+
   function cellsMatching(item) {
     const title = norm(item.title);
     const artist = norm(item.artist);
+    const rarity = norm(item.rarityLabel);
     const out = [];
     for (const cell of pickModal()?.querySelectorAll('.fusion-grid button.grid-cell') ?? []) {
-      if (norm(cell.querySelector('.card-title')?.textContent) !== title) continue;
-      const a = norm(cell.querySelector('.card-artist')?.textContent);
-      const r = norm(cell.querySelector('.card-rarity')?.textContent);
+      if (norm(cellTitle(cell)) !== title) continue;
+      // artiste et rareté pour départager deux cartes du même titre, où qu'ils soient dans la carte
+      const text = norm(cell.textContent);
       let score = 0;
-      if (artist && a && (a.includes(artist) || artist.includes(a))) score += 2;
-      if (item.rarityLabel && r.startsWith(norm(item.rarityLabel))) score += 1;
+      if (artist && text.includes(artist)) score += 2;
+      if (rarity && hasWord(text, rarity)) score += 1;
       out.push({ cell, score });
     }
     return out.sort((x, y) => y.score - x.score).map((x) => x.cell);
